@@ -5,6 +5,7 @@ import { CheckCircle2, LoaderCircle, Mail, RefreshCw, TriangleAlert } from '@luc
 
 import logo from '@/assets/logo.png'
 import { resendVerificationEmail, verifyEmail } from '@/service/api'
+import { POST_AUTH_REDIRECT_KEY, safeInternalRedirect } from '@/utils/navigation'
 
 const route = useRoute()
 const router = useRouter()
@@ -23,6 +24,10 @@ const message = ref(
 )
 const isResending = ref(false)
 const resendMessage = ref('')
+const postAuthRedirect = safeInternalRedirect(
+  window.localStorage.getItem(POST_AUTH_REDIRECT_KEY),
+  '/réunion',
+)
 
 async function confirmEmail() {
   const token = initialToken
@@ -87,7 +92,7 @@ onMounted(confirmEmail)
       <RouterLink
         v-if="state === 'success'"
         class="mt-8 inline-flex h-12 w-full items-center justify-center rounded-xl bg-blue-600 font-black text-white transition hover:bg-blue-700"
-        to="/connexion"
+        :to="{ name: 'login', query: { redirect: postAuthRedirect } }"
       >
         Se connecter
       </RouterLink>
@@ -120,7 +125,7 @@ onMounted(confirmEmail)
 
       <p v-if="state !== 'success'" class="mt-7 text-sm font-medium text-slate-500">
         Déjà vérifié ?
-        <RouterLink class="font-black text-blue-600 hover:text-blue-700" to="/connexion">Se connecter</RouterLink>
+        <RouterLink class="font-black text-blue-600 hover:text-blue-700" :to="{ name: 'login', query: { redirect: postAuthRedirect } }">Se connecter</RouterLink>
       </p>
     </section>
   </main>

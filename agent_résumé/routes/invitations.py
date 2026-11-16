@@ -10,6 +10,8 @@ from sqlalchemy.orm import Session
 from auth.dependencies import AuthContext, require_organization_admin
 from auth.organization_access import lock_organization
 from database import get_db
+from billing.exceptions import MemberLimitReached
+from billing.service import ensure_member_capacity
 from models import OrganizationInvitation, OrganizationMember, User
 from notification_service import (
     mark_invitation_notifications_read,
@@ -94,6 +96,10 @@ def create_invitation(
 ):
     try:
         actor = lock_organization(db, auth)
+        try:
+            ensure_member_capacity(db, actor.organization_id)
+        except MemberLimitReached as error:
+            raise HTTPException(409, str(error)) from error
         check_invited_role(actor, payload.role)
         now = datetime.utcnow()
         ensure_not_already_member(

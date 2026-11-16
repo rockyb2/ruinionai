@@ -17,6 +17,7 @@ import logo from '@/assets/logo.png'
 import logoR from '@/assets/logoR.png'
 import loginVisual from '../assets/visuel1login.png'
 import { loginUser, resendVerificationEmail } from '@/service/api'
+import { consumePostAuthRedirect, rememberPostAuthRedirect, safeInternalRedirect } from '@/utils/navigation'
 
 const route = useRoute()
 const router = useRouter()
@@ -64,8 +65,10 @@ async function handleLogin() {
       rememberMe.value,
     )
 
-    const redirectTo =
-      typeof route.query.redirect === 'string' ? route.query.redirect : '/réunion'
+    const redirectTo = safeInternalRedirect(
+      route.query.redirect,
+      consumePostAuthRedirect('/réunion'),
+    )
 
     router.push(redirectTo)
   } catch (error) {
@@ -75,6 +78,9 @@ async function handleLogin() {
     isSubmitting.value = false
   }
 }
+
+const signupRedirect = safeInternalRedirect(route.query.redirect, '/abonnement?plan=FREE')
+if (typeof route.query.redirect === 'string') rememberPostAuthRedirect(route.query.redirect)
 </script>
 
 <template>
@@ -261,7 +267,7 @@ async function handleLogin() {
 
           <p class="mt-10 text-center text-sm font-medium text-slate-500">
             Pas encore de compte ?
-            <RouterLink class="font-black text-blue-600 transition hover:text-blue-700" to="/inscription">
+            <RouterLink class="font-black text-blue-600 transition hover:text-blue-700" :to="{ name: 'signin', query: { redirect: signupRedirect, plan: route.query.plan } }">
               Créer un espace
             </RouterLink>
           </p>

@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session, joinedload
 
 from auth.dependencies import require_platform_admin
 from database import get_db
+from billing.service import release_meeting_credits
 from meeting_processing import ACTIVE
 from meeting_storage import audio_directory
 from models import Meeting, Organization, User
@@ -203,6 +204,7 @@ def delete_meeting(meeting_id: int, db: Session = Depends(get_db)):
         for part in (meeting.audio_manifest or [])
         if isinstance(part, dict)
     ]
+    release_meeting_credits(db, meeting.id)
     db.execute(delete(Meeting).where(Meeting.id == meeting.id))
     commit(db)
     # Ne supprimer que des fichiers explicitement rattachés à la réunion,

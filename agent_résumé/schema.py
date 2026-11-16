@@ -454,3 +454,39 @@ class MeetingListItem(BaseModel):
     date: Optional[datetime] = None
     created_at: Optional[datetime] = None
     updated_at: Optional[datetime] = None
+
+
+UsageRecordStatus = Literal["recorded", "voided"]
+
+
+class OrganizationUsageRecordRead(BaseModel):
+    """Relevé détaillé d'une réunion, exprimé exclusivement en secondes."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    organization_id: int
+    meeting_id: Optional[int] = None
+    operation_key: str
+    source: str
+    measured_seconds: int
+    billable_seconds: int
+    status: UsageRecordStatus
+    metering_version: int
+    measured_at: datetime
+    voided_at: Optional[datetime] = None
+    created_at: datetime
+    updated_at: datetime
+
+
+class OrganizationUsageSummaryRead(BaseModel):
+    """Agrégat d'usage d'une organisation pour une période donnée."""
+
+    organization_id: int
+    period_start: Optional[datetime] = None
+    period_end: Optional[datetime] = None
+    measured_seconds: int = Field(ge=0)
+    billable_seconds: int = Field(ge=0)
+    recorded_meetings: int = Field(ge=0)
+    voided_records: int = Field(ge=0)
+    records: List[OrganizationUsageRecordRead] = Field(default_factory=list)

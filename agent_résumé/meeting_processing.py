@@ -10,6 +10,8 @@ from tempfile import TemporaryDirectory
 from uuid import uuid4
 
 from sqlalchemy import update
+from billing.exceptions import InsufficientCredits
+from billing.service import consume_meeting_credits, release_meeting_credits, reserve_meeting_credits
 from database import SessionLocal
 from meeting_content import configured_models
 from models import Meeting
@@ -94,10 +96,18 @@ def stage_lease(stage, audio_duration=None):
 
 def recover_expired(session_factory=SessionLocal):
     with session_factory() as db:
-        db.execute(update(Meeting).where(
-            Meeting.processing_status.in_(RUNNING), Meeting.processing_expires_at < datetime.utcnow(),
-        ).values(processing_status="failed", processing_token=None, processing_expires_at=None,
-                 processing_error="Le traitement a été interrompu sur le serveur. Relancez-le : les étapes sauvegardées seront conservées."))
+        expired = db.query(Meeting).filter(
+            Meeting.processing_status.in_(RUNNING),
+            Meeting.processing_expires_at < datetime.utcnow(),
+        ).with_for_update().populate_existing().all()
+        for meeting in expired:
+            stage = meeting.processing_status
+            meeting.processing_status = "failed"
+            meeting.processing_token = None
+            meeting.processing_expires_at = None
+            meeting.processing_error = "Le traitement a été interrompu sur le serveur. Relancez-le : les étapes sauvegardées seront conservées."
+            if stage != "building":
+                release_meeting_credits(db, meeting.id)
         db.commit()
 
 
@@ -146,10 +156,31 @@ def save_owned(meeting_id, token, values, session_factory=SessionLocal):
             .values(**protected_values)
         ).rowcount
         
-        db.commit()
-        
         if count != 1:
+            db.rollback()
             raise StageError("Ce traitement n’est plus actif.")
+        if values.get("processing_status") == "completed":
+            consume_meeting_credits(db, meeting_id)
+        db.commit()
+
+
+def ensure_meeting_reservation(meeting_id, seconds, session_factory=SessionLocal):
+    with session_factory() as db:
+        meeting = db.get(Meeting, meeting_id)
+        if meeting is None:
+            raise StageError("Réunion introuvable.")
+        try:
+            reserve_meeting_credits(db, meeting, seconds)
+            db.commit()
+        except InsufficientCredits as error:
+            db.rollback()
+            raise StageError(str(error)) from error
+
+
+def release_reservation(meeting_id, session_factory=SessionLocal):
+    with session_factory() as db:
+        release_meeting_credits(db, meeting_id)
+        db.commit()
 
 
 
@@ -162,6 +193,14 @@ async def process_claim(meeting_id, token, session_factory=SessionLocal, runner=
                     return
                 
                 stage = meeting.processing_status
+
+                if stage != "preparing" and meeting.audio_duration:
+                    try:
+                        reserve_meeting_credits(db, meeting, meeting.audio_duration)
+                        db.commit()
+                    except InsufficientCredits as error:
+                        db.rollback()
+                        raise StageError(str(error)) from error
 
                 transcription = decrypt_meeting_value(
                     meeting,
@@ -223,6 +262,11 @@ async def process_claim(meeting_id, token, session_factory=SessionLocal, runner=
                     raise StageError(USER_STAGE_ERRORS["writing"])
             else:
                 result = await runner(payload, stage_timeout(stage, payload.get("audio_duration")))
+            if stage == "preparing":
+                duration = result.get("audio_duration")
+                if not duration:
+                    raise StageError(USER_STAGE_ERRORS["preparing"])
+                ensure_meeting_reservation(meeting_id, duration, session_factory)
             following = {"preparing": "transcribing", "transcribing": "writing", "writing": "building", "building": "completed"}[stage]
             # This text transaction commits before Word is ever invoked.
             save_owned(meeting_id, token, {
@@ -238,12 +282,15 @@ async def process_claim(meeting_id, token, session_factory=SessionLocal, runner=
         try:
             save_owned(meeting_id, token, {"processing_status": "failed", "processing_token": None,
                 "processing_expires_at": None, "processing_error": "Le serveur a redémarré. Relancez le traitement pour reprendre les étapes restantes."}, session_factory)
+            if locals().get("stage") != "building":
+                release_reservation(meeting_id, session_factory)
         except Exception:
             pass  # Lease recovery handles database unavailability.
         raise
     except Exception as error:
         technical_message = str(error)
-        message = (technical_message if isinstance(error, StageError) and technical_message in USER_STAGE_ERRORS.values()
+        quota_message = technical_message.startswith("Votre organisation ne dispose pas d’assez de temps")
+        message = (technical_message if isinstance(error, StageError) and (technical_message in USER_STAGE_ERRORS.values() or quota_message)
                    else USER_STAGE_ERRORS.get(locals().get("stage"),
                                               "Le traitement n’a pas pu être terminé. Réessayez dans quelques instants."))
         logger.warning("Meeting %s failed during %s (%s): %s",
@@ -251,6 +298,8 @@ async def process_claim(meeting_id, token, session_factory=SessionLocal, runner=
         try:
             save_owned(meeting_id, token, {"processing_status": "failed", "processing_error": message,
                 "processing_token": None, "processing_expires_at": None}, session_factory)
+            if locals().get("stage") != "building":
+                release_reservation(meeting_id, session_factory)
         except Exception:
             logger.warning("Meeting %s: failed to save status; lease recovery pending", meeting_id)
 

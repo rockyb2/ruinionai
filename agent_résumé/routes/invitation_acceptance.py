@@ -10,6 +10,8 @@ from auth.dependencies import get_current_user
 from auth.rate_limit import limiter
 from auth.security import create_access_token, hash_password
 from database import get_db
+from billing.exceptions import MemberLimitReached
+from billing.service import ensure_member_capacity
 from models import Organization, OrganizationInvitation, OrganizationMember, User
 from notification_service import (
     notify_invitation_accepted,
@@ -81,6 +83,11 @@ def join_organization(db, organization, invitation, user) -> AuthResponse:
     )
     if membership is not None:
         raise HTTPException(409, "Vous etes deja membre, actif ou inactif.")
+
+    try:
+        ensure_member_capacity(db, organization.id)
+    except MemberLimitReached as error:
+        raise HTTPException(409, str(error)) from error
 
     now = datetime.utcnow()
     if invitation.expires_at <= now:

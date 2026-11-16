@@ -1,8 +1,9 @@
 from database import Base
 from sqlalchemy import Column, Integer, String, Text, DateTime,ForeignKey,Boolean,Enum
-from sqlalchemy import CheckConstraint, UniqueConstraint, JSON, Float
+from sqlalchemy import CheckConstraint, UniqueConstraint, JSON, Float, Index, text
 from sqlalchemy.orm import relationship
 from datetime import datetime
+from uuid import uuid4
 
 
 
@@ -156,6 +157,14 @@ class Organization(Base):
         back_populates="organization",
         passive_deletes=True,
     )
+    usage_records = relationship(
+        "OrganizationUsageRecord",
+        back_populates="organization",
+        passive_deletes=True,
+    )
+    subscriptions = relationship("Subscription", back_populates="organization")
+    payments = relationship("Payment", back_populates="organization")
+    credit_grants = relationship("CreditGrant", back_populates="organization")
 
 
 class OrganizationMember(Base):
@@ -385,6 +394,17 @@ class Meeting(Base):
         "MeetingParticipant", cascade="all, delete-orphan", lazy="selectin",
         order_by="MeetingParticipant.id", passive_deletes=True,
     )
+    usage_record = relationship(
+        "OrganizationUsageRecord",
+        back_populates="meeting",
+        uselist=False,
+        passive_deletes=True,
+    )
+    credit_transactions = relationship(
+        "CreditTransaction",
+        back_populates="meeting",
+        passive_deletes=True,
+    )
 
     @property
     def audio_available(self):
@@ -417,6 +437,221 @@ class MeetingParticipant(Base):
     meeting_id = Column(Integer, ForeignKey("meetings.id", ondelete="CASCADE"), nullable=False, index=True)
     member_id = Column(Integer, ForeignKey("organization_members.id", ondelete="CASCADE"), nullable=False, index=True)
     created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+
+
+class OrganizationUsageRecord(Base):
+    """Relevé idempotent de l'usage produit par une réunion.
+
+    La mesure est conservée indépendamment de tout abonnement ou prestataire de
+    paiement. Une réunion ne peut produire qu'un relevé actif dans cette
+    première version du compteur.
+    """
+
+    __tablename__ = "organization_usage_records"
+    __table_args__ = (
+        UniqueConstraint(
+            "meeting_id",
+            name="uq_organization_usage_records_meeting",
+        ),
+        CheckConstraint(
+            "measured_seconds > 0",
+            name="ck_organization_usage_records_measured_positive",
+        ),
+        CheckConstraint(
+            "billable_seconds >= 0",
+            name="ck_organization_usage_records_billable_nonnegative",
+        ),
+        CheckConstraint(
+            "status IN ('recorded', 'voided')",
+            name="ck_organization_usage_records_status",
+        ),
+        CheckConstraint(
+            "(status = 'recorded' AND voided_at IS NULL) OR "
+            "(status = 'voided' AND voided_at IS NOT NULL)",
+            name="ck_organization_usage_records_voided_at",
+        ),
+    )
+
+    id = Column(Integer, primary_key=True)
+    organization_id = Column(
+        Integer,
+        ForeignKey("organizations.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    meeting_id = Column(
+        Integer,
+        ForeignKey("meetings.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+    operation_key = Column(
+        String(64),
+        nullable=False,
+        unique=True,
+        index=True,
+        default=lambda: str(uuid4()),
+    )
+    source = Column(
+        String(24),
+        nullable=False,
+        default="meeting",
+        server_default="meeting",
+    )
+    measured_seconds = Column(Integer, nullable=False)
+    billable_seconds = Column(Integer, nullable=False)
+    status = Column(
+        String(16),
+        nullable=False,
+        default="recorded",
+        server_default="recorded",
+        index=True,
+    )
+    metering_version = Column(
+        Integer,
+        nullable=False,
+        default=1,
+        server_default="1",
+    )
+    measured_at = Column(
+        DateTime,
+        nullable=False,
+        default=datetime.utcnow,
+        index=True,
+    )
+    voided_at = Column(DateTime, nullable=True)
+    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+    updated_at = Column(
+        DateTime,
+        nullable=False,
+        default=datetime.utcnow,
+        onupdate=datetime.utcnow,
+    )
+
+    organization = relationship("Organization", back_populates="usage_records")
+    meeting = relationship("Meeting", back_populates="usage_record")
+
+
+class SubscriptionPlan(Base):
+    __tablename__ = "subscription_plans"
+    __table_args__ = (
+        CheckConstraint("price_xof >= 0", name="ck_subscription_plans_price_nonnegative"),
+        CheckConstraint("included_minutes > 0", name="ck_subscription_plans_minutes_positive"),
+        CheckConstraint("max_members > 0", name="ck_subscription_plans_members_positive"),
+        CheckConstraint("billing_interval IN ('once', 'monthly')", name="ck_subscription_plans_interval"),
+    )
+
+    id = Column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    code = Column(String(30), nullable=False, unique=True, index=True)
+    name = Column(String(100), nullable=False)
+    price_xof = Column(Integer, nullable=False)
+    included_minutes = Column(Integer, nullable=False)
+    max_members = Column(Integer, nullable=False)
+    billing_interval = Column(String(20), nullable=False)
+    is_active = Column(Boolean, nullable=False, default=True, server_default="true")
+    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+
+    subscriptions = relationship("Subscription", back_populates="plan")
+
+
+class Subscription(Base):
+    __tablename__ = "subscriptions"
+    __table_args__ = (
+        CheckConstraint("status IN ('active', 'expired', 'canceled')", name="ck_subscriptions_status"),
+        Index(
+            "uq_subscriptions_one_active_per_org",
+            "organization_id",
+            unique=True,
+            postgresql_where=text("status = 'active'"),
+            sqlite_where=text("status = 'active'"),
+        ),
+    )
+
+    id = Column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    organization_id = Column(Integer, ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)
+    plan_id = Column(String(36), ForeignKey("subscription_plans.id", ondelete="RESTRICT"), nullable=False, index=True)
+    status = Column(String(20), nullable=False, default="active", server_default="active", index=True)
+    starts_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+    ends_at = Column(DateTime, nullable=True, index=True)
+    auto_renew = Column(Boolean, nullable=False, default=False, server_default="false")
+    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+
+    organization = relationship("Organization", back_populates="subscriptions")
+    plan = relationship("SubscriptionPlan", back_populates="subscriptions")
+    payments = relationship("Payment", back_populates="subscription")
+    credit_grants = relationship("CreditGrant", back_populates="subscription")
+
+
+class Payment(Base):
+    __tablename__ = "payments"
+    __table_args__ = (
+        CheckConstraint("amount_xof >= 0", name="ck_payments_amount_nonnegative"),
+        CheckConstraint("payment_type IN ('subscription', 'topup')", name="ck_payments_type"),
+        CheckConstraint("status IN ('pending', 'success', 'failed', 'refunded')", name="ck_payments_status"),
+    )
+
+    id = Column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    organization_id = Column(Integer, ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)
+    subscription_id = Column(String(36), ForeignKey("subscriptions.id", ondelete="SET NULL"), nullable=True, index=True)
+    provider = Column(String(30), nullable=False)
+    provider_reference = Column(String(150), nullable=False, unique=True, index=True)
+    amount_xof = Column(Integer, nullable=False)
+    currency = Column(String(3), nullable=False, default="XOF", server_default="XOF")
+    payment_type = Column(String(20), nullable=False)
+    status = Column(String(20), nullable=False, default="pending", server_default="pending", index=True)
+    paid_at = Column(DateTime, nullable=True)
+    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+
+    organization = relationship("Organization", back_populates="payments")
+    subscription = relationship("Subscription", back_populates="payments")
+    credit_grants = relationship("CreditGrant", back_populates="payment")
+
+
+class CreditGrant(Base):
+    __tablename__ = "credit_grants"
+    __table_args__ = (
+        CheckConstraint("source IN ('trial', 'subscription', 'topup', 'adjustment')", name="ck_credit_grants_source"),
+        CheckConstraint("total_seconds > 0", name="ck_credit_grants_total_positive"),
+        CheckConstraint("consumed_seconds >= 0", name="ck_credit_grants_consumed_nonnegative"),
+        CheckConstraint("reserved_seconds >= 0", name="ck_credit_grants_reserved_nonnegative"),
+        CheckConstraint("consumed_seconds + reserved_seconds <= total_seconds", name="ck_credit_grants_within_total"),
+    )
+
+    id = Column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    organization_id = Column(Integer, ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)
+    subscription_id = Column(String(36), ForeignKey("subscriptions.id", ondelete="SET NULL"), nullable=True, index=True)
+    payment_id = Column(String(36), ForeignKey("payments.id", ondelete="SET NULL"), nullable=True, index=True)
+    source = Column(String(20), nullable=False)
+    total_seconds = Column(Integer, nullable=False)
+    consumed_seconds = Column(Integer, nullable=False, default=0, server_default="0")
+    reserved_seconds = Column(Integer, nullable=False, default=0, server_default="0")
+    expires_at = Column(DateTime, nullable=True, index=True)
+    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+
+    organization = relationship("Organization", back_populates="credit_grants")
+    subscription = relationship("Subscription", back_populates="credit_grants")
+    payment = relationship("Payment", back_populates="credit_grants")
+    transactions = relationship("CreditTransaction", back_populates="credit_grant")
+
+
+class CreditTransaction(Base):
+    __tablename__ = "credit_transactions"
+    __table_args__ = (
+        CheckConstraint("type IN ('reserve', 'consume', 'release')", name="ck_credit_transactions_type"),
+        CheckConstraint("seconds > 0", name="ck_credit_transactions_seconds_positive"),
+        UniqueConstraint("operation_id", "credit_grant_id", "type", name="uq_credit_transactions_operation_grant_type"),
+    )
+
+    id = Column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    credit_grant_id = Column(String(36), ForeignKey("credit_grants.id", ondelete="CASCADE"), nullable=False, index=True)
+    meeting_id = Column(Integer, ForeignKey("meetings.id", ondelete="SET NULL"), nullable=True, index=True)
+    operation_id = Column(String(64), nullable=False, index=True)
+    type = Column(String(20), nullable=False, index=True)
+    seconds = Column(Integer, nullable=False)
+    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+
+    credit_grant = relationship("CreditGrant", back_populates="transactions")
+    meeting = relationship("Meeting", back_populates="credit_transactions")
 
 
 class AuditLog(Base):

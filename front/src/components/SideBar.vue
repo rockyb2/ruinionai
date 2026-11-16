@@ -4,6 +4,7 @@ import {
   ChevronDown,
   ChevronRight,
   Clock3,
+  CreditCard,
   FileText,
   Plus,
   Settings,
@@ -49,6 +50,7 @@ async function handleNewMeeting() {
 const navItems = [
   { name: 'historique', label: 'Historique', icon: Clock3 },
   { name: 'equipe', label: 'Équipe', icon: Users },
+  { name: 'abonnement', label: 'Abonnement', icon: CreditCard },
   { name: 'setting', label: 'Paramètres', icon: Settings },
 ]
 
@@ -66,13 +68,13 @@ function formatMeetingDate(value) {
 
 <template>
   <aside
-    class="fixed inset-y-0 left-0 z-50 flex w-72 flex-col border-r border-slate-200 bg-white px-5 py-6 shadow-xl transition-transform duration-200 lg:translate-x-0 lg:shadow-none"
+    class="fixed inset-y-0 left-0 z-50 flex w-72 flex-col border-r border-slate-200/80 bg-white px-5 py-5 shadow-xl transition-transform duration-200 lg:translate-x-0 lg:shadow-none"
     :class="open ? 'translate-x-0' : '-translate-x-full'"
     aria-label="Navigation principale"
   >
     <div class="flex items-center justify-between px-2">
       <RouterLink :to="{ name: 'reunion' }" @click="$emit('close')">
-        <img :src="logo" alt="Ruinion AI" class="h-16 w-auto object-contain" />
+        <img :src="logo" alt="Ruinion AI" class="h-12 w-auto object-contain" />
       </RouterLink>
 
       <button
@@ -88,7 +90,7 @@ function formatMeetingDate(value) {
     <button
       data-tour="sidebar-new-meeting"
       type="button"
-      class="mt-4 flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-3 font-semibold text-white shadow-lg shadow-blue-600/20 transition hover:bg-blue-700"
+      class="mt-5 flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-3 text-sm font-bold text-white shadow-lg shadow-blue-600/20 transition hover:bg-blue-700"
       @click="handleNewMeeting"
     >
       <Plus class="h-5 w-5" />

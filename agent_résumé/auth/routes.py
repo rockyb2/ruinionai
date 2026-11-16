@@ -20,6 +20,7 @@ from auth.dependencies import AuthContext, get_current_user, get_member_organiza
 from auth.rate_limit import limiter
 from auth.security import create_access_token, hash_password, verify_password
 from database import get_db
+from billing.service import provision_trial
 from models import (
     EmailVerificationToken,
     Organization,
@@ -140,6 +141,7 @@ def register(
             status="active",
         )
         db.add(membership)
+        provision_trial(db, organization.id)
         verification_token = create_email_verification_token(db, user)
         db.commit()
     except IntegrityError:

@@ -184,7 +184,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="min-h-screen bg-slate-50 text-slate-900">
+  <div class="min-h-screen bg-[#f5f7fb] text-slate-900">
     <div
       v-if="mobileMenuOpen"
       class="fixed inset-0 z-40 bg-slate-950/40 lg:hidden"
@@ -203,7 +203,7 @@ onBeforeUnmount(() => {
     />
 
     <div class="min-h-screen lg:pl-72">
-      <header class="sticky top-0 z-30 flex h-16 items-center gap-4 border-b border-slate-200 bg-white/95 px-4 backdrop-blur sm:px-6">
+      <header class="sticky top-0 z-30 flex h-[72px] items-center gap-4 border-b border-slate-200/80 bg-white/90 px-4 backdrop-blur-xl sm:px-7">
         <button
           class="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-slate-200 text-slate-600 lg:hidden"
           type="button"
@@ -212,6 +212,11 @@ onBeforeUnmount(() => {
         >
           <Menu class="h-5 w-5" />
         </button>
+
+        <div class="min-w-0">
+          <strong class="block truncate text-[15px] font-bold tracking-[-0.01em] text-slate-800">{{ route.meta.title || 'RuinionAI' }}</strong>
+          <span v-if="organization" class="mt-0.5 block truncate text-xs font-medium text-slate-500">{{ organization.name }}</span>
+        </div>
 
         <div class="ml-auto flex shrink-0 items-center gap-2 sm:gap-3">
           <button
@@ -234,8 +239,8 @@ onBeforeUnmount(() => {
         </div>
       </header>
 
-      <main class="min-w-0 p-4 sm:p-6">
-        <div class="mx-auto w-full max-w-[1600px]">
+      <main class="min-w-0 p-4 sm:p-7">
+        <div class="mx-auto w-full max-w-[1480px]">
           <RouterView :key="route.fullPath" />
         </div>
       </main>

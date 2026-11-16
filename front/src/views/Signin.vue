@@ -1,6 +1,6 @@
 <script setup>
-import { ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { computed, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import {
   Building2,
   CircleAlert,
@@ -22,8 +22,18 @@ import {
 import logo from '@/assets/logo.png'
 import signinVisual from '../assets/visuelsignin.png'
 import { registerUser } from '@/service/api'
+import { rememberPostAuthRedirect, safeInternalRedirect } from '@/utils/navigation'
 
+const route = useRoute()
 const router = useRouter()
+const selectedPlan = computed(() => (
+  route.query.plan === 'ESSENTIAL'
+  || (typeof route.query.redirect === 'string' && route.query.redirect.includes('plan=ESSENTIAL'))
+) ? 'ESSENTIAL' : 'FREE')
+const postAuthRedirect = computed(() => safeInternalRedirect(
+  route.query.redirect,
+  `/abonnement?plan=${selectedPlan.value}`,
+))
 
 const firstName = ref('')
 const lastName = ref('')
@@ -94,6 +104,7 @@ async function handleSignup() {
       'ruinionai.pending_verification_email',
       email.value.trim().toLowerCase(),
     )
+    rememberPostAuthRedirect(postAuthRedirect.value)
     router.push({ name: 'verify-email' })
   } catch (error) {
     showError(error.message || 'Inscription impossible pour le moment.')
@@ -189,7 +200,8 @@ async function handleSignup() {
           <div>
             <h2 class="text-3xl font-black tracking-normal text-slate-950">Créer votre espace</h2>
             <p class="mt-3 text-base font-medium text-slate-500">
-              Un compte admin et une organisation sont créés ensemble.
+              <template v-if="selectedPlan === 'ESSENTIAL'">Votre offre Essentiel sera conservée jusqu’à la finalisation.</template>
+              <template v-else>Un compte admin et une organisation sont créés ensemble.</template>
             </p>
           </div>
 
@@ -336,7 +348,7 @@ async function handleSignup() {
 
           <p class="mt-8 text-center text-sm font-medium text-slate-500">
             Vous avez déjà un compte ?
-            <RouterLink class="font-black text-blue-600 transition hover:text-blue-700" to="/connexion">
+            <RouterLink class="font-black text-blue-600 transition hover:text-blue-700" :to="{ name: 'login', query: { redirect: postAuthRedirect } }">
               Se connecter
             </RouterLink>
           </p>

@@ -492,6 +492,43 @@ export async function updateOrganizationSettings(data) {
   )
 }
 
+export async function getBillingPlans() {
+  return apiRequest('/billing/plans', {}, 'Impossible de charger les offres.')
+}
+
+export async function getBillingUsage() {
+  return apiRequest('/billing/usage', {}, "Impossible de charger l'utilisation.")
+}
+
+export async function listBillingPayments() {
+  return apiRequest('/billing/payments', {}, 'Impossible de charger les paiements.')
+}
+
+export async function getPaymentProviderStatus() {
+  return apiRequest('/billing/provider', {}, 'Impossible de vérifier la passerelle de paiement.')
+}
+
+export async function initializeBillingPayment(planCode) {
+  return apiRequest(
+    '/billing/payments/initialize',
+    {
+      method: 'POST',
+      body: {
+        plan_code: planCode,
+      },
+    },
+    "Impossible d'initialiser le paiement.",
+  )
+}
+
+export async function verifyBillingPayment(reference) {
+  return apiRequest(
+    `/billing/payments/verify/${encodeURIComponent(reference)}`,
+    {},
+    "Impossible de vérifier le paiement.",
+  )
+}
+
 export async function renewOrganizationInvitation(invitationId) {
   return apiRequest(
     `/organization/invitations/${invitationId}/renew`,

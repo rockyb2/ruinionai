@@ -16,6 +16,7 @@ from routes.admin.router import router as admin_router
 from routes.invitation_acceptance import (
     router as invitation_acceptance_router,
 )
+from billing.routes import router as billing_router
 from security_middleware import AuditMiddleware, SecurityHeadersMiddleware, is_production
 
 
@@ -81,4 +82,5 @@ app.include_router(organization_router)
 app.include_router(invitations_router)
 app.include_router(notifications_router)
 app.include_router(invitation_acceptance_router)
+app.include_router(billing_router)
 app.include_router(admin_router)

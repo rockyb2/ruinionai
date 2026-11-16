@@ -1,20 +1,48 @@
 .admin-app {
-  --a-purple: #633bff;
-  --a-blue: #2185ff;
-  --a-text: #101b3b;
-  --a-muted: #647398;
-  --a-border: #e8edf6;
-  --a-green: #00a86b;
+  --a-purple: #3157d5;
+  --a-blue: #2563eb;
+  --a-text: #172033;
+  --a-muted: #65718a;
+  --a-border: #e2e8f0;
+  --a-green: #079669;
   min-height: 100vh;
   background:
-    radial-gradient(ellipse at 85% 0, #edf3ff 0, transparent 55%), #f6f8fc;
+    radial-gradient(ellipse at 85% 0, #edf4ff 0, transparent 52%), #f5f7fb;
   color: var(--a-text);
   font:
-    13px/1.5 "Segoe UI",
-    Arial,
-    sans-serif;
+    14px/1.55 Inter, Aptos, "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
   color-scheme: light;
 }
+
+/* Professional UI refinement: a calmer blue system, readable type scale and
+   consistent surfaces. These rules intentionally sit after the legacy theme. */
+.admin-app .a-main { padding: 30px 32px 0; }
+.admin-app .a-page-header { margin-bottom: 28px; align-items: center; }
+.admin-app .a-page-title p { margin-top: 8px; font-size: 14px; line-height: 1.55; color: var(--a-muted); }
+.admin-app .a-card { border-radius: 14px; border-color: #e1e7f0; box-shadow: 0 8px 30px rgba(30, 52, 89, .045); }
+.admin-app .a-panel { padding: 21px; }
+.admin-app .a-panel-heading p { font-size: 13px; line-height: 1.55; }
+.admin-app .a-button { min-height: 38px; border-radius: 9px; padding: 8px 14px; font-size: 13px !important; font-weight: 650; }
+.admin-app .a-button-primary { background: #2563eb; border-color: #2563eb; box-shadow: 0 5px 14px rgba(37, 99, 235, .18); }
+.admin-app .a-button-primary:hover { background: #1d4ed8; }
+.admin-app .a-stat { padding: 20px 18px; }
+.admin-app .a-stat-label { font-size: 12px !important; font-weight: 700; color: #65718a; }
+.admin-app .a-stat-value { font-size: 27px; line-height: 1.35; color: #172033; }
+.admin-app .a-stat small,.admin-app .a-stat-change { font-size: 12px; }
+.admin-app .a-badge { border-radius: 999px; padding: 4px 9px; font-size: 11px; font-weight: 650; }
+.admin-app .a-tabs button { padding: 13px 14px; font-size: 13px; font-weight: 650; }
+.admin-app .a-tabs button.active { color: #1d4ed8; border-bottom-color: #2563eb; background: #eff6ff; }
+.admin-app .a-field { gap: 7px; font-size: 12px; font-weight: 650; }
+.admin-app .a-field input,.admin-app .a-field select,.admin-app .a-field textarea,.admin-app .a-select { min-height: 40px; border-radius: 9px; padding: 10px 12px; font-size: 13px; }
+.admin-app .a-search { min-height: 40px; border-radius: 9px; padding: 9px 12px; }
+.admin-app .a-search input { font-size: 13px; }
+.admin-app .a-data-table table,.admin-app .a-mini-table { font-size: 13px; }
+.admin-app .a-data-table th { padding: 12px 13px; font-size: 11px; font-weight: 750; letter-spacing: .035em; text-transform: uppercase; }
+.admin-app .a-data-table td { padding: 14px 13px; }
+.admin-app .a-pagination,.admin-app .a-page-footer { font-size: 12px; }
+.admin-app .a-demo-badge,.admin-app .a-profile strong { font-size: 12px; }
+.admin-app .a-sidebar nav a { border-radius: 9px; padding: 12px 13px; font-size: 13px; font-weight: 620; }
+.admin-app .a-sidebar nav a.router-link-active { background: #2563eb; box-shadow: 0 7px 18px rgba(0, 0, 0, .18); }
 .admin-app * {
   box-sizing: border-box;
 }
@@ -63,24 +91,24 @@
   margin: 0;
 }
 .admin-app h1 {
-  font-size: 29px;
-  line-height: 1.2;
-  letter-spacing: -0.9px;
-  font-weight: 750;
+  font-size: clamp(27px, 2.3vw, 34px);
+  line-height: 1.15;
+  letter-spacing: -1.1px;
+  font-weight: 780;
 }
 .admin-app h2 {
-  font-size: 15px;
+  font-size: 18px;
   line-height: 1.4;
   font-weight: 700;
   letter-spacing: -0.3px;
 }
 .admin-app h3 {
-  font-size: 13px;
+  font-size: 15px;
   font-weight: 650;
 }
 .admin-app small {
   color: var(--a-muted);
-  font-size: 11px;
+  font-size: 12px;
 }
 .admin-app svg {
   flex-shrink: 0;

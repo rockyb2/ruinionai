@@ -13,7 +13,9 @@ import Reunion from '../views/Reunion.vue'
 import Setting from '../views/Setting.vue'
 import Signin from '../views/Signin.vue'
 import VerifyEmail from '../views/VerifyEmail.vue'
+import Abonnement from '../views/Abonnement.vue'
 import { isAuthenticated } from '../service/api'
+import { safeInternalRedirect } from '../utils/navigation'
 
 const routes = [
   {
@@ -42,6 +44,24 @@ const routes = [
         name: 'equipe',
         component: Equipe,
         meta: { title: 'Équipe' },
+      },
+      {
+        path: 'abonnement',
+        name: 'abonnement',
+        component: Abonnement,
+        meta: { title: 'Abonnement et utilisation' },
+      },
+      {
+        path: 'paiement/retour',
+        name: 'paiement-retour',
+        component: () => import('../views/PaymentReturn.vue'),
+        meta: { title: 'Confirmation du paiement' },
+      },
+      {
+        path: 'paiement',
+        name: 'paiement',
+        component: () => import('../views/Checkout.vue'),
+        meta: { title: 'Finaliser votre abonnement' },
       },
       {
         path: 'paramètres',
@@ -226,7 +246,8 @@ router.beforeEach((to) => {
   }
 
   if (to.meta.guestOnly && loggedIn) {
-    return { name: 'reunion' }
+    const redirect = safeInternalRedirect(to.query.redirect, '')
+    return redirect || { name: 'reunion' }
   }
 
   return true
