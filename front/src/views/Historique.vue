@@ -90,7 +90,7 @@ onUnmounted(() => { disposed = true; clearTimeout(timer) })
     <header data-tour="history-page" class="flex flex-wrap items-start justify-between gap-4">
       <div>
         <p class="text-xs font-bold uppercase tracking-wider text-blue-600">Mémoire d’équipe</p>
-        <h1 class="mt-2 text-2xl font-black tracking-tight text-slate-900">Historique des réunions</h1>
+        <h1 class="mt-2 text-3xl font-semibold tracking-tight text-slate-900">Historique des réunions</h1>
         <p class="mt-2 text-sm text-slate-500">Vos échanges, vos décisions et vos enregistrements, au même endroit.</p>
       </div>
       <button type="button" class="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-3 text-sm font-bold text-white shadow-lg shadow-blue-100 hover:bg-blue-700" @click="startNewMeeting"><Plus class="h-4 w-4" /> Nouvelle réunion</button>

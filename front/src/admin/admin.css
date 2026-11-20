@@ -10,7 +10,7 @@
     radial-gradient(ellipse at 85% 0, #edf4ff 0, transparent 52%), #f5f7fb;
   color: var(--a-text);
   font:
-    14px/1.55 Inter, Aptos, "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+    15px/1.55 Inter, Aptos, "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
   color-scheme: light;
 }
 
@@ -1750,3 +1750,16 @@
     transition: none !important;
   }
 }
+
+/* Alignement typographique avec l'application principale. */
+.admin-app h1 { font-weight: 650; }
+.admin-app h2,.admin-app h3 { font-weight: 600; }
+.admin-app .a-page-title p { font-size: 15px; }
+.admin-app .a-button,.admin-app .a-tabs button { font-size: 14px !important; font-weight: 600; }
+.admin-app .a-field { font-size: 14px; font-weight: 600; }
+.admin-app .a-field input,.admin-app .a-field select,.admin-app .a-field textarea,.admin-app .a-select,.admin-app .a-search input { font-size: 14px; }
+.admin-app .a-data-table table,.admin-app .a-mini-table { font-size: 14px; }
+.admin-app .a-data-table th { font-size: 12px; font-weight: 650; }
+.admin-app .a-badge,.admin-app .a-pagination,.admin-app .a-page-footer,.admin-app small { font-size: 12px; }
+.admin-app .a-sidebar nav a { font-size: 14px; font-weight: 600; }
+.admin-app .a-nav-label { font-size: 11px; font-weight: 600; }

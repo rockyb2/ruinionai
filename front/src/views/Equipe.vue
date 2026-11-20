@@ -543,9 +543,9 @@ onBeforeUnmount(() => {
 .breadcrumb a:hover { color: #2563eb; }
 .breadcrumb [aria-current] { color: #334155; }
 .page-heading { display: flex; align-items: center; justify-content: space-between; gap: 24px; margin: 20px 0; }
-h1 { margin: 0 0 6px; font-size: 32px; font-weight: 750; letter-spacing: -1px; }
-h2 { margin: 0; font-size: 17px; font-weight: 700; }
-h3 { margin: 0 0 6px; font-size: 14px; font-weight: 700; }
+h1 { margin: 0 0 6px; font-size: 32px; font-weight: 600; letter-spacing: -1px; }
+h2 { margin: 0; font-size: 17px; font-weight: 600; }
+h3 { margin: 0 0 6px; font-size: 14px; font-weight: 600; }
 p { margin: 0; color: #64748b; font-size: 13px; line-height: 1.65; }
 .page-heading p { font-size: 14px; }
 .team-counter { display: flex; align-items: center; gap: 14px; padding: 18px 22px; background: white; border: 1px solid #e2e8f0; border-radius: 14px; flex-shrink: 0; }

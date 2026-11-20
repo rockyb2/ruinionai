@@ -1,11 +1,17 @@
 <script setup>
 import logo from '@/assets/logo.png'
+import { isAuthenticated } from '@/service/api'
 
 defineProps({
   embedded: { type: Boolean, default: false },
 })
 
-const updatedAt = '4 novembre 2026'
+const updatedAt = '20 novembre 2026'
+const hasSession = isAuthenticated()
+const returnRoute = hasSession
+  ? { name: 'setting', query: { section: 'documents' } }
+  : { name: 'login' }
+const returnLabel = hasSession ? 'Retour aux paramètres' : 'Retour à la connexion'
 
 const sections = [
   { id: 'responsable', label: 'Responsable du traitement' },
@@ -26,17 +32,20 @@ function scrollToSection(id) {
   <main :class="embedded ? 'bg-white text-slate-800' : 'min-h-screen bg-slate-50 text-slate-800'">
     <header v-if="!embedded" class="border-b border-slate-200 bg-white">
       <div class="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-5 sm:px-8">
-        <RouterLink to="/connexion" class="flex items-center gap-3 font-black text-slate-950">
+        <RouterLink :to="hasSession ? { name: 'reunion' } : { name: 'login' }" class="flex items-center gap-3 font-black text-slate-950">
           <img :src="logo" alt="Ruinion AI" class="h-12 w-auto max-w-[210px] object-contain" />
         </RouterLink>
-        <RouterLink to="/connexion" class="rounded-xl border border-slate-200 px-4 py-2 text-sm font-bold text-slate-600 hover:border-blue-200 hover:text-blue-600">
-          Retour à la connexion
+        <RouterLink :to="returnRoute" class="rounded-xl border border-slate-200 px-4 py-2 text-sm font-bold text-slate-600 hover:border-blue-200 hover:text-blue-600">
+          {{ returnLabel }}
         </RouterLink>
       </div>
     </header>
 
     <section :class="embedded ? 'border-b border-slate-100 bg-white' : 'border-b border-blue-100 bg-gradient-to-br from-blue-50 via-white to-indigo-50'">
       <div class="mx-auto max-w-6xl px-5 sm:px-8" :class="embedded ? 'py-8' : 'py-14 sm:py-20'">
+        <nav v-if="!embedded" class="legal-breadcrumb" aria-label="Fil d’Ariane">
+          <RouterLink :to="returnRoute">{{ hasSession ? 'Paramètres' : 'Connexion' }}</RouterLink><span aria-hidden="true">/</span><span aria-current="page">Politique de confidentialité</span>
+        </nav>
         <p class="text-sm font-black uppercase tracking-[0.2em] text-blue-600">Protection des données</p>
         <h1 class="mt-4 max-w-3xl font-black tracking-tight text-slate-950" :class="embedded ? 'text-3xl' : 'text-4xl sm:text-5xl'">Politique de confidentialité</h1>
         <p class="mt-5 max-w-3xl text-lg leading-8 text-slate-600">
@@ -46,7 +55,7 @@ function scrollToSection(id) {
       </div>
     </section>
 
-    <div class="mx-auto grid max-w-6xl gap-8 px-5 py-10 sm:px-8" :class="embedded ? '' : 'lg:grid-cols-[240px_minmax(0,1fr)] lg:py-14'">
+    <div class="legal-layout mx-auto grid max-w-6xl gap-8 px-5 py-10 sm:px-8" :class="embedded ? '' : 'lg:grid-cols-[240px_minmax(0,1fr)] lg:py-14'">
       <aside v-if="!embedded" class="h-fit rounded-2xl border border-slate-200 bg-white p-5 lg:sticky lg:top-6">
         <strong class="text-sm text-slate-950">Sommaire</strong>
         <nav class="mt-4 grid gap-2" aria-label="Sommaire de la politique">
@@ -56,7 +65,7 @@ function scrollToSection(id) {
         </nav>
       </aside>
 
-      <article class="min-w-0 space-y-8">
+      <article class="min-w-0">
         
 
         <section id="responsable" class="privacy-card">
@@ -196,4 +205,10 @@ th { background: rgb(248 250 252); font-weight: 800; color: rgb(51 65 85); }
 .privacy-link { border-radius: .75rem; border: 1px solid rgb(191 219 254); padding: .7rem 1rem; font-size: .85rem; font-weight: 800; color: rgb(37 99 235); }
 .privacy-link:hover { background: rgb(239 246 255); }
 @media (min-width: 640px) { .privacy-card { padding: 2rem; } }
+.legal-breadcrumb{display:flex;align-items:center;gap:.55rem;margin-bottom:2rem;color:rgb(100 116 139);font-size:.82rem;font-weight:700}.legal-breadcrumb a{color:rgb(37 99 235)}
+.legal-layout>article{overflow:hidden;border:1px solid rgb(226 232 240);border-radius:1.25rem;background:white;box-shadow:0 18px 45px rgb(15 23 42 / .055)}
+.legal-layout .privacy-card{margin:0;border:0;border-bottom:1px solid rgb(226 232 240);border-radius:0;box-shadow:none}
+.legal-layout .privacy-card:last-child{border-bottom:0}
+.legal-layout>article>*+*{margin-top:0}
+.privacy-card h2,.privacy-card h3{font-weight:600}.privacy-card :where(dt,th,.privacy-link){font-weight:650}.legal-breadcrumb{font-weight:600}
 </style>

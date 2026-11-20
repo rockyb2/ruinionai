@@ -124,7 +124,7 @@ onUnmounted(() => {
     <template v-if="meeting">
       <header class="flex flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-start sm:justify-between">
         <div class="min-w-0 flex-1">
-          <h1 class="break-words text-2xl font-black tracking-tight text-slate-900">{{ meeting.title }}</h1>
+          <h1 class="break-words text-3xl font-semibold tracking-tight text-slate-900">{{ meeting.title }}</h1>
           <div class="mt-3 flex flex-wrap items-center gap-4 text-xs font-medium text-slate-500">
             <span class="flex items-center gap-1.5"><CalendarDays class="h-4 w-4" /> {{ formatMeetingDate(meeting.date || meeting.created_at) }}</span>
             <span v-if="meeting.audio_duration" class="flex items-center gap-1.5"><Headphones class="h-4 w-4" /> {{ formatTime(meeting.audio_duration) }}</span>

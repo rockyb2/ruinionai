@@ -13,7 +13,6 @@ import Reunion from '../views/Reunion.vue'
 import Setting from '../views/Setting.vue'
 import Signin from '../views/Signin.vue'
 import VerifyEmail from '../views/VerifyEmail.vue'
-import Abonnement from '../views/Abonnement.vue'
 import { isAuthenticated } from '../service/api'
 import { safeInternalRedirect } from '../utils/navigation'
 
@@ -48,7 +47,10 @@ const routes = [
       {
         path: 'abonnement',
         name: 'abonnement',
-        component: Abonnement,
+        redirect: (to) => ({
+          name: 'setting',
+          query: { ...to.query, section: 'abonnement' },
+        }),
         meta: { title: 'Abonnement et utilisation' },
       },
       {

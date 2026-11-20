@@ -4,7 +4,6 @@ import {
   ChevronDown,
   ChevronRight,
   Clock3,
-  CreditCard,
   FileText,
   Plus,
   Settings,
@@ -50,7 +49,6 @@ async function handleNewMeeting() {
 const navItems = [
   { name: 'historique', label: 'Historique', icon: Clock3 },
   { name: 'equipe', label: 'Équipe', icon: Users },
-  { name: 'abonnement', label: 'Abonnement', icon: CreditCard },
   { name: 'setting', label: 'Paramètres', icon: Settings },
 ]
 

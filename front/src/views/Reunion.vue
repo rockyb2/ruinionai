@@ -237,7 +237,7 @@ async function processMeeting() {
     <header class="flex flex-col gap-4 border-b border-slate-100 pb-5 lg:flex-row lg:items-center lg:justify-between">
       <div>
         <p class="text-xs font-black uppercase tracking-normal text-blue-600">Compte rendu IA</p>
-        <h1 class="mt-2 text-2xl font-black text-slate-900">Nouvelle réunion</h1>
+        <h1 class="mt-2 text-3xl font-semibold tracking-tight text-slate-900">Nouvelle réunion</h1>
         <p class="mt-1 max-w-2xl text-sm font-semibold leading-6 text-slate-500">
           Capturez l'audio, obtenez une transcription, puis générez un résumé court et un compte rendu détaillé.
         </p>

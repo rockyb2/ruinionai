@@ -184,7 +184,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="min-h-screen bg-[#f5f7fb] text-slate-900">
+  <div class="app-shell min-h-screen bg-[#f5f7fb] text-slate-900">
     <div
       v-if="mobileMenuOpen"
       class="fixed inset-0 z-40 bg-slate-950/40 lg:hidden"

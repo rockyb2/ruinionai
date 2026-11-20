@@ -9,6 +9,13 @@ html {
   -webkit-font-smoothing: antialiased;
 }
 
+:root {
+  --type-regular: 400;
+  --type-medium: 500;
+  --type-semibold: 600;
+  --type-strong: 650;
+}
+
 body {
   margin: 0;
   min-width: 320px;
@@ -23,8 +30,58 @@ body {
 :focus-visible { outline: 3px solid rgba(37, 99, 235, .28); outline-offset: 2px; }
 
 button,
-input {
+input,
+select,
+textarea {
   font: inherit;
+}
+
+/*
+ * Typographie produit
+ *
+ * L'interface Paramètres sert de référence : une hiérarchie calme, des titres
+ * nets sans graisse excessive et des métadonnées qui restent lisibles. Ces
+ * règles normalisent les anciennes utilités Tailwind sans toucher aux layouts.
+ */
+.font-black,
+.font-extrabold {
+  font-weight: var(--type-strong) !important;
+}
+
+.font-bold {
+  font-weight: var(--type-strong) !important;
+}
+
+.font-semibold {
+  font-weight: 550 !important;
+}
+
+.font-medium {
+  font-weight: var(--type-medium) !important;
+}
+
+.text-xs {
+  font-size: 0.8125rem !important;
+  line-height: 1.45 !important;
+}
+
+[class~="text-[10px]"],
+[class~="text-[11px]"] {
+  font-size: 0.75rem !important;
+  line-height: 1.4 !important;
+}
+
+.text-sm {
+  line-height: 1.55 !important;
+}
+
+.text-lg,
+.text-xl,
+.text-2xl,
+.text-3xl,
+.text-4xl,
+.text-5xl {
+  letter-spacing: -0.025em;
 }
 
 button,
