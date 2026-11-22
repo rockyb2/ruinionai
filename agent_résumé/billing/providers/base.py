@@ -1,4 +1,4 @@
-"""Contrat à implémenter pour connecter Paystack ou un autre prestataire."""
+"""Contrat commun aux prestataires de paiement de RuinionAI."""
 
 from dataclasses import dataclass
 from typing import Protocol

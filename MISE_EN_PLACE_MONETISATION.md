@@ -8,9 +8,9 @@ Le domaine complet est maintenant structuré : mesure d'usage, offres,
 abonnements, paiements, lots de crédits et journal de transactions. Les quotas
 sont intégrés au traitement des réunions et à la limite de membres.
 
-La connexion réseau à Paystack est volontairement laissée à réaliser. Son
-contrat est défini dans `agent_résumé/billing/providers/base.py` afin que cette
-intégration ne modifie ni les règles de crédits ni les routes de consultation.
+La connexion réseau à Jèko est implémentée dans
+`agent_résumé/billing/providers/jeko.py`. Son contrat reste isolé afin que
+l'intégration ne modifie ni les règles de crédits ni le suivi des usages.
 
 ## 1. Règles métier à valider avant le code
 
@@ -150,15 +150,15 @@ Comparer les prestataires au moment de l’implémentation selon :
 - procédure KYC pour l’entreprise ;
 - gestion des remboursements et support local.
 
-Isoler le prestataire derrière une interface telle que `PaymentProvider`. Le reste du domaine ne doit connaître ni Paystack ni un autre fournisseur. Cela permettra de changer ou d’ajouter un prestataire sans réécrire la gestion des crédits.
+Isoler le prestataire derrière une interface telle que `PaymentProvider`. Le reste du domaine ne doit connaître ni Jèko ni un autre fournisseur. Cela permettra de changer ou d’ajouter un prestataire sans réécrire la gestion des crédits.
 
-Variables d’environnement typiques :
+Variables d’environnement Jèko :
 
-- `PAYMENT_PROVIDER` ;
-- `PAYMENT_SECRET_KEY` ;
-- `PAYMENT_PUBLIC_KEY` si nécessaire ;
-- `PAYMENT_CALLBACK_URL` ;
-- `PAYMENT_WEBHOOK_SECRET` si distinct.
+- `JEKO_API_KEY` ;
+- `JEKO_API_KEY_ID` ;
+- `JEKO_STORE_ID` ;
+- `JEKO_WEBHOOK_SECRET` ;
+- `FRONTEND_URL`.
 
 Ne jamais commiter de clé réelle.
 
@@ -202,7 +202,7 @@ Frontend :
 1. Ajouter les tables et le service de crédits sans bloquer les utilisateurs.
 2. Enregistrer les durées en mode observation pour comparer avec les traitements réels.
 3. Activer les quotas pour une organisation de test.
-4. Intégrer le prestataire dans son environnement sandbox.
+4. Utiliser un magasin Jèko dédié aux tests, car Jèko ne fournit pas de sandbox séparée.
 5. Tester paiements, webhooks, doublons, reprises et remboursements.
 6. Activer progressivement la facturation en production avec journalisation et alertes.
 7. Prévoir une procédure manuelle d’ajustement des crédits, auditée et réservée aux administrateurs de plateforme.

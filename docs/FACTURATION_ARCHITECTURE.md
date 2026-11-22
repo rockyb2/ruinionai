@@ -1,93 +1,99 @@
 # Architecture de facturation RuinionAI
 
-## Périmètre livré
+## Périmètre
 
-La facturation est divisée en couches indépendantes :
+La facturation est séparée en couches :
 
 - `models.py` contient les entités persistées et leurs contraintes ;
-- `billing/service.py` contient toutes les règles métier et transactions ;
-- `billing/schemas.py` définit les contrats HTTP ;
-- `billing/routes.py` expose uniquement les lectures sûres ;
-- `billing/providers/base.py` définit le contrat de la future passerelle ;
-- `meeting_processing.py` réserve, consomme ou libère les crédits ;
-- `front/src/views/Abonnement.vue` affiche offre, usage et paiements.
+- `billing/service.py` contient les règles de crédits et d'abonnement ;
+- `billing/providers/jeko.py` dialogue uniquement avec la Partner API Jèko ;
+- `billing/routes.py` initialise, vérifie et reçoit les webhooks ;
+- `front/src/views/Abonnement.vue` affiche l'offre, l'usage et l'historique ;
+- `front/src/views/Checkout.vue` collecte le moyen de paiement et redirige vers Jèko ;
+- `front/src/views/PaymentReturn.vue` demande au backend de confirmer le statut.
 
-Le domaine métier ne doit jamais importer un SDK Paystack.
+Le domaine métier ne dépend pas de Jèko. Seule la couche `providers` connaît le
+format de l'API externe.
 
-## Cycle d'une réunion
+## Flux de paiement Jèko
 
-1. La préparation mesure la durée audio réelle.
-2. `reserve_meeting_credits` verrouille les lots disponibles avec
-   `SELECT FOR UPDATE` et réserve la durée exacte.
-3. Les reprises réutilisent l'opération `meeting:<id>` : elles ne déduisent pas
-   une seconde fois.
-4. Lorsque toutes les étapes, y compris le document Word, sont terminées,
-   `consume_meeting_credits` transforme la réservation en consommation.
-5. Un échec avant l'étape Word ou une suppression libère la réservation.
-6. Un relevé `organization_usage_records` conserve la mesure finale.
+1. Un owner ou admin choisit l'offre Essentiel et un portefeuille.
+2. Le backend crée une référence RuinionAI unique.
+3. `JekoProvider` envoie le montant en centimes à
+   `POST /partner_api/payment_requests`.
+4. Le backend conserve la référence RuinionAI et l'identifiant de demande Jèko.
+5. Le navigateur est redirigé uniquement vers une URL HTTPS Jèko autorisée.
+6. Au retour, le frontend demande une vérification serveur ; il ne crédite rien.
+7. Le webhook `TRANSACTION_COMPLETED` reste la source de vérité principale.
+8. `confirm_payment` verrouille le paiement et n'active l'abonnement qu'une fois.
 
-Une panne pendant la génération Word conserve la réservation afin de permettre
-une reprise sans refaire la transcription.
+Le webhook vérifie la signature HMAC-SHA256 sur le corps brut, puis contrôle :
 
-## Offres initiales
+- le type et le statut de la transaction ;
+- le magasin Jèko ;
+- la référence et l'identifiant de demande ;
+- le montant en centimes et la devise XOF.
 
-| Code | Offre | Prix | Temps | Membres |
-|---|---|---:|---:|---:|
-| `FREE` | Découverte | 0 FCFA | 40 minutes, une fois | 1 |
-| `ESSENTIAL` | Essentiel | 5 000 FCFA/mois | 10 heures | 10 |
+## Configuration
 
-La migration attribue Découverte et 2 400 secondes à chaque organisation déjà
-existante. Les nouvelles organisations sont provisionnées lors de l'inscription.
-
-La recharge prévue est de 5 heures pour 2 500 FCFA. Elle utilise une ligne
-`payments` de type `topup`, puis un nouveau `credit_grants` de 18 000 secondes.
-
-## Connexion Paystack à compléter
-
-Créer `billing/providers/paystack.py` avec une classe respectant
-`PaymentProvider` :
-
-- `initialize` appelle l'initialisation de transaction côté serveur ;
-- `verify` relit la transaction chez Paystack et vérifie statut, montant et XOF ;
-- `verify_webhook` compare la signature du corps brut ;
-- aucune clé secrète ne doit être renvoyée au navigateur ou journalisée.
-
-Ajouter ensuite :
-
-1. une factory sélectionnant le fournisseur depuis l'environnement ;
-2. `POST /billing/payments/initialize` réservé aux owner/admin ;
-3. `POST /billing/payments/{reference}/verify` ;
-4. un webhook public signé et idempotent ;
-5. un appel à `record_pending_payment` avant redirection ;
-6. un appel à `confirm_payment` uniquement après vérification serveur réussie.
-
-Variables recommandées :
+Variables requises dans le `.env` du serveur :
 
 ```text
-PAYMENT_PROVIDER=paystack
-PAYMENT_SECRET_KEY=
-PAYMENT_CALLBACK_URL=
-PAYMENT_WEBHOOK_SECRET=
+JEKO_API_KEY=
+JEKO_API_KEY_ID=
+JEKO_STORE_ID=
+JEKO_WEBHOOK_SECRET=
+FRONTEND_URL=https://app.ruinionai.com
 ```
+
+Dans le Dashboard Business Jèko, configurer l'URL publique suivante :
+
+```text
+https://<domaine-api>/billing/webhooks/jeko
+```
+
+Jèko ne fournit pas de sandbox séparée. Les validations doivent donc utiliser
+un magasin de test dédié et de petits montants réels. Aucun test automatisé du
+projet n'appelle l'API Jèko.
+
+## Données
+
+La table `payments` conserve deux identifiants distincts :
+
+- `provider_reference` : référence RuinionAI envoyée à Jèko ;
+- `provider_payment_id` : identifiant de la demande créé par Jèko.
+
+La migration `h83d4f6a0c12_add_provider_payment_id.py` ajoute le second champ.
+Elle est exécutée automatiquement par `alembic upgrade head` au démarrage Docker.
 
 ## Invariants de sécurité
 
-- Les montants sont des entiers en XOF et les durées des entiers en secondes.
-- Une organisation ne possède qu'un abonnement actif.
-- `consumed_seconds + reserved_seconds` ne dépasse jamais `total_seconds`.
-- Chaque mouvement est identifié par une opération idempotente.
-- Le frontend ne confirme jamais un paiement.
-- Le statut `success` n'est écrit qu'après vérification par le fournisseur.
-- Les anciennes lignes d'abonnement et de paiement ne sont pas supprimées.
+- Les secrets restent exclusivement côté backend.
+- Les montants sont des entiers XOF en base et des centimes vers Jèko.
+- Une redirection navigateur n'est jamais une preuve de paiement.
+- Un paiement ne peut créditer l'organisation qu'une seule fois.
+- Le frontend accepte uniquement `pay.jeko.africa` et `link.jeko.africa`.
+- Les anciennes transactions conservent leur fournisseur dans `payments.provider`.
 
-## Commandes de validation
+## Mise en production
+
+1. Créer ou vérifier le magasin dans Jèko Business.
+2. Activer l'accès API du compte.
+3. Générer la clé API et son identifiant.
+4. Créer le webhook HTTPS et conserver immédiatement son secret.
+5. Ajouter les quatre variables `JEKO_*` au `.env` du VPS.
+6. Reconstruire et redémarrer le backend et le frontend.
+7. Vérifier la migration Alembic et la santé des conteneurs.
+8. Faire un paiement réel de faible montant avec le magasin de test.
+9. Contrôler le webhook, l'activation de l'offre et l'idempotence d'un second appel.
+
+## Validation locale
 
 ```powershell
 cd agent_résumé
-.\.venv\Scripts\python.exe -m unittest discover -s tests -v
-.\.venv\Scripts\python.exe -m alembic heads
+python -m unittest tests.test_jeko_provider tests.test_billing -v
+python -m alembic heads
 
 cd ..\front
-npm.cmd test -- --run
 npm.cmd run build
 ```

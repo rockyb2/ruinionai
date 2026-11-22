@@ -1,4 +1,4 @@
-"""Règles métier des abonnements et crédits, sans dépendance à Paystack."""
+"""Règles métier des abonnements et crédits, indépendantes du prestataire."""
 
 import math
 from datetime import datetime, timedelta
@@ -248,11 +248,12 @@ def release_meeting_credits(db: Session, meeting_id: int) -> int:
     return total
 
 
-def record_pending_payment(db: Session, organization_id: int, *, provider: str, reference: str, amount_xof: int, payment_type: str) -> Payment:
+def record_pending_payment(db: Session, organization_id: int, *, provider: str, reference: str, provider_payment_id: str | None = None, amount_xof: int, payment_type: str) -> Payment:
     payment = Payment(
         organization_id=organization_id,
         provider=provider,
         provider_reference=reference,
+        provider_payment_id=provider_payment_id,
         amount_xof=amount_xof,
         payment_type=payment_type,
         status="pending",

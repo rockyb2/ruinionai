@@ -595,6 +595,7 @@ class Payment(Base):
     subscription_id = Column(String(36), ForeignKey("subscriptions.id", ondelete="SET NULL"), nullable=True, index=True)
     provider = Column(String(30), nullable=False)
     provider_reference = Column(String(150), nullable=False, unique=True, index=True)
+    provider_payment_id = Column(String(150), nullable=True, unique=True, index=True)
     amount_xof = Column(Integer, nullable=False)
     currency = Column(String(3), nullable=False, default="XOF", server_default="XOF")
     payment_type = Column(String(20), nullable=False)

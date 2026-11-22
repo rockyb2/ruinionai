@@ -86,7 +86,7 @@ onMounted(async () => {
         <article class="metric-card"><span>Renouvellement</span><strong>{{ date(usage.subscription.ends_at) }}</strong><small>{{ usage.subscription.auto_renew ? 'Automatique' : 'Renouvellement manuel' }}</small></article>
       </div>
 
-      <div class="section-heading"><div><span class="eyebrow"><Sparkles /> Offres RuinionAI</span><h2>Une tarification simple et prévisible</h2></div><p>Paiement sécurisé en FCFA avec Paystack.</p></div>
+      <div class="section-heading"><div><span class="eyebrow"><Sparkles /> Offres RuinionAI</span><h2>Une tarification simple et prévisible</h2></div><p>Paiement sécurisé en FCFA avec Jèko.</p></div>
       <div class="plans-grid">
         <article v-for="plan in plans" :key="plan.id" class="plan-card" :class="{ featured: plan.code === 'ESSENTIAL', selected: requestedPlan === plan.code }">
           <span v-if="plan.code === 'ESSENTIAL'" class="recommended">Recommandée</span>
@@ -99,10 +99,10 @@ onMounted(async () => {
         </article>
       </div>
 
-      <p v-if="!provider?.configured" class="provider-note"><ShieldCheck /> La structure de facturation est prête. La connexion Paystack doit encore être ajoutée côté serveur.</p>
+      <p v-if="!provider?.configured" class="provider-note"><ShieldCheck /> La structure de facturation est prête. La connexion Jèko doit encore être configurée côté serveur.</p>
 
       <section class="history-card">
-        <div><h2>Historique des paiements</h2><p>Retrouvez ici les transactions confirmées par Paystack.</p></div>
+        <div><h2>Historique des paiements</h2><p>Retrouvez ici les transactions confirmées par Jèko.</p></div>
         <div v-if="payments.length" class="payment-list"><div v-for="payment in payments" :key="payment.id"><span>{{ payment.provider_reference }}</span><strong>{{ money(payment.amount_xof) }}</strong><em>{{ payment.status }}</em></div></div>
         <p v-else class="empty-history">Aucun paiement enregistré pour le moment.</p>
       </section>

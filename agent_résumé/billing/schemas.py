@@ -71,6 +71,7 @@ class PaymentProviderStatus(BaseModel):
 
 class PaymentInitializeRequest(BaseModel):
     plan_code: Literal["ESSENTIAL"]
+    payment_method: Literal["wave", "orange", "mtn", "moov", "djamo"] = "wave"
     
     
     

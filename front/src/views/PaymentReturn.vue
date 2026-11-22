@@ -14,11 +14,10 @@ import { verifyBillingPayment } from '@/service/api'
 
 const route = useRoute()
 const state = ref('loading')
-const message = ref('Nous confirmons la transaction directement auprès de Paystack.')
+const message = ref('Nous confirmons la transaction directement auprès de Jèko.')
 
 const reference = computed(() => {
   if (typeof route.query.reference === 'string') return route.query.reference
-  if (typeof route.query.trxref === 'string') return route.query.trxref
   return ''
 })
 
@@ -31,7 +30,7 @@ async function verifyPayment() {
 
   try {
     state.value = 'loading'
-    message.value = 'Nous confirmons la transaction directement auprès de Paystack.'
+    message.value = 'Nous confirmons la transaction directement auprès de Jèko.'
     const payment = await verifyBillingPayment(reference.value)
 
     if (payment.status !== 'success') {
@@ -45,7 +44,7 @@ async function verifyPayment() {
   } catch (reason) {
     if (reason.status === 409) {
       state.value = 'pending'
-      message.value = 'Paystack n\u2019a pas encore confirmé la transaction. Patientez quelques instants puis réessayez.'
+      message.value = 'Jèko n\u2019a pas encore confirmé la transaction. Patientez quelques instants puis réessayez.'
       return
     }
 

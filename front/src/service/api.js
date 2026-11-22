@@ -508,13 +508,14 @@ export async function getPaymentProviderStatus() {
   return apiRequest('/billing/provider', {}, 'Impossible de vérifier la passerelle de paiement.')
 }
 
-export async function initializeBillingPayment(planCode) {
+export async function initializeBillingPayment(planCode, paymentMethod) {
   return apiRequest(
     '/billing/payments/initialize',
     {
       method: 'POST',
       body: {
         plan_code: planCode,
+        payment_method: paymentMethod,
       },
     },
     "Impossible d'initialiser le paiement.",
