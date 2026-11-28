@@ -1,4 +1,5 @@
 <script setup>
+import { showErrorDialog } from '@/service/dialog'
 import { computed, onBeforeUnmount, ref } from 'vue'
 import {
   ArrowLeft,
@@ -63,7 +64,7 @@ async function requestCode() {
     step.value = 'code'
     startResendCooldown()
   } catch (error) {
-    errorMessage.value = error.message || "Impossible d'envoyer le code."
+    void showErrorDialog(error, "Impossible d'envoyer le code.")
   } finally {
     isSubmitting.value = false
   }
@@ -82,7 +83,7 @@ async function submitCode() {
     resetToken.value = result.reset_token
     step.value = 'password'
   } catch (error) {
-    errorMessage.value = error.message || 'Impossible de vérifier le code.'
+    void showErrorDialog(error, 'Impossible de vérifier le code.')
   } finally {
     isSubmitting.value = false
   }
@@ -111,7 +112,7 @@ async function submitNewPassword() {
     })
     step.value = 'success'
   } catch (error) {
-    errorMessage.value = error.message || 'Impossible de modifier le mot de passe.'
+    void showErrorDialog(error, 'Impossible de modifier le mot de passe.')
   } finally {
     isSubmitting.value = false
   }

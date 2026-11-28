@@ -1,4 +1,5 @@
 <script setup>
+import { confirmAction, showErrorDialog } from '@/service/dialog'
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import {
@@ -26,8 +27,6 @@ const sessionError = ref('')
 const listLoading = ref(false)
 const listError = ref('')
 const saving = ref(false)
-const formError = ref('')
-const actionError = ref('')
 const notice = ref('')
 const createdInvitation = ref(null)
 const copyMessage = ref('')
@@ -214,7 +213,6 @@ async function changePage(delta) {
 async function submitInvitation() {
   if (busy.value || !canInvite.value || !email.value.trim()) return
   saving.value = true
-  formError.value = ''
   notice.value = ''
   try {
     const result = await createOrganizationInvitation({
@@ -233,7 +231,7 @@ async function submitInvitation() {
     search.value = ''
     await loadList('invitations', 0)
   } catch (error) {
-    if (alive) formError.value = errorText(error, 'Impossible de créer l’invitation.')
+    if (alive) void showErrorDialog(error, 'Impossible de créer l’invitation.')
   } finally {
     if (alive) saving.value = false
   }
@@ -256,7 +254,6 @@ async function openActions(row) {
   actionTarget.value = row
   actionTab.value = activeTab.value
   selectedRole.value = row.role
-  actionError.value = ''
   await nextTick()
   actionDialog.value?.showModal()
 }
@@ -273,9 +270,21 @@ async function applyAction(kind) {
   if (kind === 'revoke' && !canRevoke(target)) return
   if (kind === 'renew' && !canRenew(target)) return
   saving.value = true
-  actionError.value = ''
-  notice.value = ''
   try {
+    const deactivating = kind === 'status' && target.status === 'active'
+    if (kind === 'revoke' || deactivating) {
+      const confirmed = await confirmAction(kind === 'revoke' ? {
+        title: 'Révoquer cette invitation ?',
+        message: 'Le lien actuel ne permettra plus de rejoindre l’organisation.',
+        confirmLabel: 'Révoquer',
+      } : {
+        title: 'Désactiver ce membre ?',
+        message: 'Cette personne perdra l’accès à l’organisation jusqu’à sa réactivation.',
+        confirmLabel: 'Désactiver',
+      })
+      if (!confirmed || !alive) return
+    }
+    notice.value = ''
     let updated
     if (kind === 'role') updated = await updateOrganizationMemberRole(target.id, selectedRole.value)
     else if (kind === 'status') {
@@ -305,7 +314,7 @@ async function applyAction(kind) {
     actionDialog.value?.close()
     await loadList(listKind)
   } catch (error) {
-    if (alive) actionError.value = errorText(error, 'Impossible d’effectuer cette modification.')
+    if (alive) void showErrorDialog(error, 'Impossible d’effectuer cette modification.')
   } finally {
     if (alive) saving.value = false
   }
@@ -469,7 +478,6 @@ onBeforeUnmount(() => {
                 <option v-if="isOwner" value="admin">Administrateur</option>
               </select>
               <p class="field-help">{{ invitedRole === 'member' ? 'Peut consulter et créer des réunions.' : 'Peut aussi inviter des membres et gérer leurs accès.' }}</p>
-              <p v-if="formError" class="error-box" role="alert">{{ formError }}</p>
               <p v-if="!canInvite" class="error-box">
                 Le propriétaire a désactivé les invitations pour les administrateurs.
               </p>
@@ -507,7 +515,6 @@ onBeforeUnmount(() => {
           <div><h2 id="team-action-title">{{ actionTab === 'members' ? 'Gérer le membre' : 'Révoquer l’invitation' }}</h2><p>{{ actionTarget.name || actionTarget.email }}</p></div>
           <button type="button" class="action-button" :disabled="saving" aria-label="Fermer" @click="closeActions"><X :size="20" /></button>
         </header>
-        <p v-if="actionError" class="error-box" role="alert">{{ actionError }}</p>
         <template v-if="actionTab === 'members'">
           <div v-if="canChangeRole(actionTarget)" class="dialog-block">
             <label for="member-role-edit">Rôle dans l’organisation</label>

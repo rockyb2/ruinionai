@@ -114,7 +114,13 @@ async function requestJson(response, fallbackMessage) {
 }
 
 export async function apiRequest(path, options = {}, fallbackMessage = 'Une erreur est survenue.') {
-  const { auth = true, organization = true, body, headers = {}, ...fetchOptions } = options
+  const {
+    auth = true,
+    organization = true,
+    body,
+    headers = {},
+    ...fetchOptions
+  } = options
   const requestHeaders = {
     ...(auth && organization ? getOrganizationHeaders() : {}),
     ...headers,
@@ -366,8 +372,10 @@ export async function downloadMeetingReport(meetingId) {
       clearAuthToken()
     }
 
-    const error = new Error(await parseApiError(response, 'Impossible de telecharger le compte rendu.'))
+    const detail = await parseApiError(response, 'Impossible de télécharger le compte rendu.')
+    const error = new Error(detail.message)
     error.status = response.status
+    error.code = detail.code
     throw error
   }
 

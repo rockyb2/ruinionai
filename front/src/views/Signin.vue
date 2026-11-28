@@ -1,9 +1,9 @@
 <script setup>
+import { showErrorDialog } from '@/service/dialog'
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
   Building2,
-  CircleAlert,
   CheckCircle2,
   Eye,
   EyeOff,
@@ -16,7 +16,6 @@ import {
   Sparkles,
   SquareCheckBig,
   User,
-  X,
 } from '@lucide/vue'
 
 import logo from '@/assets/logo.png'
@@ -46,12 +45,6 @@ const showPassword = ref(false)
 const showConfirmPassword = ref(false)
 const isSubmitting = ref(false)
 const errorMessage = ref('')
-const noticeOpen = ref(false)
-
-function showError(message) {
-  errorMessage.value = message
-  noticeOpen.value = true
-}
 
 function validateForm() {
   if (
@@ -83,7 +76,7 @@ async function handleSignup() {
   const validationError = validateForm()
 
   if (validationError) {
-    showError(validationError)
+    errorMessage.value = validationError
     return
   }
 
@@ -107,7 +100,7 @@ async function handleSignup() {
     rememberPostAuthRedirect(postAuthRedirect.value)
     router.push({ name: 'verify-email' })
   } catch (error) {
-    showError(error.message || 'Inscription impossible pour le moment.')
+    void showErrorDialog(error, 'Vérifiez les informations saisies puis réessayez.', { title: 'Inscription impossible' })
   } finally {
     isSubmitting.value = false
   }
@@ -323,6 +316,7 @@ async function handleSignup() {
 
           <p
             v-if="errorMessage"
+            role="alert"
             class="mt-5 rounded-lg border border-red-100 bg-red-50 px-4 py-3 text-sm font-bold text-red-600"
           >
             {{ errorMessage }}
@@ -357,44 +351,4 @@ async function handleSignup() {
     </section>
   </main>
 
-  <Teleport to="body">
-    <div
-      v-if="noticeOpen"
-      class="fixed inset-0 z-[100] grid place-items-center bg-slate-950/45 p-5 backdrop-blur-sm"
-      role="presentation"
-      @click.self="noticeOpen = false"
-    >
-      <section
-        class="w-full max-w-md rounded-2xl border border-red-100 bg-white p-6 shadow-2xl"
-        role="alertdialog"
-        aria-modal="true"
-        aria-labelledby="signup-notice-title"
-      >
-        <div class="flex items-start justify-between gap-4">
-          <span class="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-red-50 text-red-600">
-            <CircleAlert class="h-6 w-6" />
-          </span>
-          <button
-            class="grid h-10 w-10 place-items-center rounded-xl text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
-            type="button"
-            aria-label="Fermer le message"
-            @click="noticeOpen = false"
-          >
-            <X class="h-5 w-5" />
-          </button>
-        </div>
-        <h2 id="signup-notice-title" class="mt-5 text-xl font-black text-slate-950">
-          Inscription impossible
-        </h2>
-        <p class="mt-3 text-sm font-semibold leading-6 text-slate-600">{{ errorMessage }}</p>
-        <button
-          class="mt-6 h-11 w-full rounded-xl bg-blue-600 text-sm font-black text-white transition hover:bg-blue-700"
-          type="button"
-          @click="noticeOpen = false"
-        >
-          J’ai compris
-        </button>
-      </section>
-    </div>
-  </Teleport>
 </template>

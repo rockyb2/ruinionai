@@ -97,3 +97,99 @@ select:disabled,
 [role="button"][aria-disabled="true"] {
   cursor: not-allowed;
 }
+
+/* Fenêtres de retour utilisateur : mêmes codes visuels que le dashboard. */
+.ruinion-dialog-container {
+  padding: 20px;
+  background: rgba(15, 23, 42, .42);
+  backdrop-filter: blur(3px);
+}
+
+.ruinion-dialog {
+  width: min(440px, calc(100vw - 32px));
+  border: 1px solid #e2e8f0;
+  border-radius: 20px;
+  padding: 30px 30px 26px;
+  background: #fff;
+  box-shadow: 0 28px 80px rgba(15, 23, 42, .24);
+  font-family: inherit;
+}
+
+.ruinion-dialog-icon {
+  width: 58px;
+  height: 58px;
+  margin: 0 auto 18px;
+  border-width: 2px;
+}
+
+.ruinion-dialog-icon.swal2-success,
+.ruinion-dialog-icon.swal2-success [class^='swal2-success-'] {
+  animation: none !important;
+}
+
+.ruinion-dialog-container,
+.ruinion-dialog-container * {
+  animation: none !important;
+  transition: none !important;
+}
+
+.ruinion-dialog-icon .swal2-icon-content > svg {
+  display: block;
+  width: 27px;
+  height: 27px;
+}
+
+.ruinion-dialog-title {
+  padding: 0;
+  color: #172033;
+  font-size: 1.35rem;
+  font-weight: 650;
+  line-height: 1.25;
+  letter-spacing: -.025em;
+}
+
+.ruinion-dialog-message {
+  margin: 12px 0 0;
+  padding: 0;
+  color: #64748b;
+  font-size: .925rem;
+  line-height: 1.65;
+}
+
+.ruinion-dialog-actions {
+  width: 100%;
+  margin: 24px 0 0;
+  gap: 10px;
+}
+
+.ruinion-dialog-cancel {
+  border: 1px solid #dbe3ee;
+  border-radius: 11px;
+  padding: 11px 20px;
+  color: #334155;
+  background: #fff;
+  font-size: .875rem;
+  font-weight: 650;
+}
+
+.ruinion-dialog-cancel:hover { background: #f1f5f9; }
+
+.ruinion-dialog-confirm {
+  min-width: 145px;
+  border: 1px solid #2563eb;
+  border-radius: 11px;
+  background: #2563eb;
+  padding: 11px 20px;
+  color: #fff;
+  font-size: .875rem;
+  font-weight: 650;
+  box-shadow: 0 8px 20px rgba(37, 99, 235, .22);
+}
+
+.ruinion-dialog-confirm:hover { background: #1d4ed8; }
+.ruinion-dialog-confirm:focus-visible { outline: 3px solid rgba(37, 99, 235, .25); outline-offset: 3px; }
+
+@media (max-width: 480px) {
+  .ruinion-dialog { padding: 26px 20px 22px; }
+  .ruinion-dialog-confirm, .ruinion-dialog-cancel { width: 100%; }
+}

@@ -2,6 +2,7 @@ import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
 
 import { resetOnboardingState, updateOnboardingState } from '@/service/api'
+import { showErrorDialog } from '@/service/dialog'
 import { ONBOARDING_VERSION, stepsForRole } from '@/onboarding/steps'
 
 export const useOnboardingStore = defineStore('onboarding', () => {
@@ -73,12 +74,24 @@ export const useOnboardingStore = defineStore('onboarding', () => {
 
   async function dismiss() {
     panelOpen.value = false
-    try { await persist({ dismissed: true }) } catch { panelOpen.value = true }
+    try {
+      await persist({ dismissed: true })
+    } catch (failure) {
+      panelOpen.value = true
+      error.value = ''
+      void showErrorDialog(failure, 'Impossible de masquer le guide.')
+    }
   }
 
   async function reopen() {
     panelOpen.value = true
-    if (dismissedAt.value) await persist({ dismissed: false })
+    if (!dismissedAt.value) return
+    try {
+      await persist({ dismissed: false })
+    } catch (failure) {
+      error.value = ''
+      void showErrorDialog(failure, 'Impossible d’enregistrer la réouverture du guide.')
+    }
   }
 
   async function reset() {
@@ -91,7 +104,7 @@ export const useOnboardingStore = defineStore('onboarding', () => {
       dismissedAt.value = state.dismissed_at || null
       panelOpen.value = true
     } catch (failure) {
-      error.value = failure.message || 'Tutoriel non réinitialisé.'
+      void showErrorDialog(failure, 'Impossible de réinitialiser le guide.')
     } finally {
       saving.value = false
     }

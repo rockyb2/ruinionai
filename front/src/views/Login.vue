@@ -1,4 +1,5 @@
 <script setup>
+import { showErrorDialog } from '@/service/dialog'
 import { ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
@@ -39,7 +40,7 @@ async function resendVerification() {
     const result = await resendVerificationEmail(email.value.trim())
     resendMessage.value = result.message
   } catch (error) {
-    resendMessage.value = error.message || "Impossible de renvoyer l'e-mail."
+    void showErrorDialog(error, 'Impossible de renvoyer l’e-mail.')
   } finally {
     isResending.value = false
   }
@@ -72,8 +73,10 @@ async function handleLogin() {
 
     router.push(redirectTo)
   } catch (error) {
-    errorMessage.value = error.message || 'Connexion impossible pour le moment.'
     verificationNeeded.value = error.code === 'EMAIL_NOT_VERIFIED'
+    void showErrorDialog(error, 'Vérifiez votre adresse e-mail et votre mot de passe.', {
+      title: error.code === 'EMAIL_NOT_VERIFIED' ? undefined : 'Connexion impossible',
+    })
   } finally {
     isSubmitting.value = false
   }

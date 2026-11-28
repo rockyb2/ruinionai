@@ -1,4 +1,5 @@
 <script setup>
+import { showErrorDialog } from '@/service/dialog'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { RouterView, useRoute, useRouter } from 'vue-router'
 import {
@@ -10,6 +11,7 @@ import {
 } from '@lucide/vue'
 
 import SideBar from '../components/SideBar.vue'
+import { useMeetingAlerts } from '@/composables/useMeetingAlerts'
 import { useOnboardingStore } from '@/stores/onboarding'
 import {
   getCurrentUser,
@@ -40,7 +42,15 @@ const organization = computed(() => session.value?.organization)
 const role = computed(() => session.value?.role)
 const canSeeNotifications = computed(() => Boolean(organization.value))
 const canSyncTeamInvitations = computed(() => ['owner', 'admin'].includes(role.value))
+const meetingAlerts = useMeetingAlerts({
+  markRead: markNotificationRead,
+  openMeeting,
+  openNotifications,
+  openBilling: () => router.push({ name: 'abonnement' }),
+})
 let notificationTimer
+let notificationsRequestPending = false
+let disposed = false
 
 function formatNotificationDate(value) {
   if (!value) return ''
@@ -59,24 +69,32 @@ function notificationLabel(kind) {
     invitation_expired: 'Expirée',
     invitation_accepted: 'Acceptée',
     meeting_invitation: 'Réunion',
+    meeting_report_ready: 'Word prêt',
+    meeting_processing_failed: 'Traitement à vérifier',
   }[kind] || 'Invitation'
 }
 
 async function loadNotifications({ sync = false, quiet = false } = {}) {
-  if (!canSeeNotifications.value || notificationsLoading.value) return
+  if (!canSeeNotifications.value || notificationsRequestPending) return
+  notificationsRequestPending = true
   if (!quiet) {
     notificationsLoading.value = true
     notificationsError.value = ''
   }
   try {
-    if (sync && canSyncTeamInvitations.value) await syncOrganizationNotifications()
+    if (sync && canSyncTeamInvitations.value) {
+      await syncOrganizationNotifications().catch(() => {})
+    }
     const result = await listOrganizationNotifications({ limit: 20 })
+    if (disposed) return
     notifications.value = result.items
     notificationTotal.value = result.total
     unreadNotifications.value = result.unread_count
+    void meetingAlerts.present(result.items, user.value?.id, organization.value?.id)
   } catch (error) {
     if (!quiet) notificationsError.value = error.message || 'Impossible de charger les notifications.'
   } finally {
+    notificationsRequestPending = false
     notificationsLoading.value = false
   }
 }
@@ -86,21 +104,25 @@ async function openNotifications() {
   await loadNotifications({ sync: true })
 }
 
+async function markNotificationRead(notification) {
+  if (notification.is_read) return
+  const updated = await markOrganizationNotificationRead(notification.id)
+  if (notifications.value.some((item) => item.id === updated.id && item.is_read)) return
+  notifications.value = notifications.value.map((item) => item.id === updated.id ? updated : item)
+  unreadNotifications.value = Math.max(0, unreadNotifications.value - 1)
+}
+
+async function openMeeting(meetingId) {
+  notificationDialog.value?.close()
+  await router.push({ name: 'historique', query: { meeting: meetingId } })
+}
+
 async function readNotification(notification) {
   try {
-    if (!notification.is_read) {
-      const updated = await markOrganizationNotificationRead(notification.id)
-      notifications.value = notifications.value.map((item) =>
-        item.id === updated.id ? updated : item,
-      )
-      unreadNotifications.value = Math.max(0, unreadNotifications.value - 1)
-    }
-    if (notification.meeting_id) {
-      notificationDialog.value?.close()
-      await router.push({ name: 'historique', query: { meeting: notification.meeting_id } })
-    }
+    await markNotificationRead(notification)
+    if (notification.meeting_id) await openMeeting(notification.meeting_id)
   } catch (error) {
-    notificationsError.value = error.message || 'Impossible de mettre à jour la notification.'
+    void showErrorDialog(error, 'Impossible de marquer cette notification comme lue.')
   }
 }
 
@@ -115,7 +137,7 @@ async function readAllNotifications() {
     }))
     unreadNotifications.value = 0
   } catch (error) {
-    notificationsError.value = error.message || 'Impossible de mettre à jour les notifications.'
+    void showErrorDialog(error, 'Impossible de marquer toutes les notifications comme lues.')
   }
 }
 
@@ -173,12 +195,16 @@ onMounted(() => {
   window.addEventListener('organization-updated', handleOrganizationUpdated)
   window.addEventListener('meeting-created', refreshMeetings)
   window.addEventListener('focus', refreshNotifications)
-  notificationTimer = window.setInterval(refreshNotifications, 30000)
+  document.addEventListener('visibilitychange', refreshNotifications)
+  notificationTimer = window.setInterval(refreshNotifications, 10000)
 })
 onBeforeUnmount(() => {
+  disposed = true
+  meetingAlerts.dispose()
   window.removeEventListener('organization-updated', handleOrganizationUpdated)
   window.removeEventListener('meeting-created', refreshMeetings)
   window.removeEventListener('focus', refreshNotifications)
+  document.removeEventListener('visibilitychange', refreshNotifications)
   window.clearInterval(notificationTimer)
 })
 </script>

@@ -14,6 +14,9 @@ export function statusLabel(meeting) {
 }
 
 export function processingErrorMessage(meeting) {
+  if (isMeetingQuotaError(meeting)) {
+    return 'Votre organisation ne dispose pas du temps nécessaire pour traiter cet enregistrement. Les fichiers sont conservés.'
+  }
   if (meeting?.summary_short && meeting?.summary_long) {
     return 'Le document Word n’a pas pu être créé. Vos textes sont conservés.'
   }
@@ -24,6 +27,10 @@ export function processingErrorMessage(meeting) {
     return 'La transcription n’a pas pu être terminée. Réessayez dans quelques instants.'
   }
   return 'Le traitement n’a pas pu être terminé. Réessayez dans quelques instants.'
+}
+
+export function isMeetingQuotaError(meeting) {
+  return /^Votre organisation ne dispose pas d[’']assez de temps/i.test(meeting?.processing_error || '')
 }
 
 export function formatTime(value = 0) {

@@ -1,4 +1,5 @@
 <script setup>
+import { showErrorDialog } from '@/service/dialog'
 import { computed, ref } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import {
@@ -43,10 +44,18 @@ function passwordIsValid(password) {
   return password.length >= 8 && new TextEncoder().encode(password).length <= 72
 }
 
-function apiError(error, fallback) {
-  if (!error?.status) return 'Connexion impossible. Réessayez dans un instant.'
-  return error.message || fallback
+function showInvitationError(error, fallback) {
+  if (error.status === 410 || (error.status === 404 && /invitation/i.test(error.message))) {
+    void showErrorDialog(
+      new Error('Demandez à la personne qui vous a invité de vous envoyer un nouveau lien.'),
+      '',
+      { title: error.status === 410 ? 'Invitation expirée' : 'Invitation introuvable' },
+    )
+    return
+  }
+  void showErrorDialog(error, fallback)
 }
+
 
 async function acceptInvitation() {
   if (loading.value || !validToken.value) return
@@ -58,7 +67,7 @@ async function acceptInvitation() {
     await router.replace({ name: 'reunion' })
   } catch (error) {
     if (error.status === 401) mode.value = 'login'
-    errorMessage.value = apiError(error, "Impossible d'accepter cette invitation.")
+    showInvitationError(error, "Impossible d'accepter cette invitation.")
   } finally {
     loading.value = false
   }
@@ -84,7 +93,7 @@ async function loginAndAccept() {
     await router.replace({ name: 'reunion' })
   } catch (error) {
     if (isAuthenticated()) mode.value = 'accept'
-    errorMessage.value = apiError(error, "Impossible de se connecter et d'accepter l'invitation.")
+    showInvitationError(error, "Impossible de se connecter et d'accepter l'invitation.")
   } finally {
     loading.value = false
   }
@@ -120,7 +129,7 @@ async function registerAndAccept() {
     )
     await router.replace({ name: 'reunion' })
   } catch (error) {
-    errorMessage.value = apiError(error, "Impossible de créer le compte avec cette invitation.")
+    showInvitationError(error, "Impossible de créer le compte avec cette invitation.")
   } finally {
     loading.value = false
   }

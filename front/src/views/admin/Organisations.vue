@@ -1,4 +1,5 @@
 <script setup>
+import { confirmAction, showErrorDialog } from '@/service/dialog'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AdminDetail from '../../components/admin/AdminDetail.vue'
@@ -61,23 +62,23 @@ async function save() {
     const data = await adminRequest(path, { method: editing.value ? 'PATCH' : 'POST', body: form.value })
     modal.value = false; message.value = editing.value ? 'Organisation modifiée.' : 'Organisation créée.'
     await load(); await select(data.id)
-  } catch (e) { error.value = e.message }
+  } catch (error) { void showErrorDialog(error, 'Impossible d’enregistrer l’organisation.') }
 }
 async function remove() {
-  if (!confirm(`Supprimer « ${selected.value.name} » ? Cette action exige que ses réunions aient déjà été supprimées.`)) return
+  if (!await confirmAction({ title: `Supprimer « ${selected.value.name} » ? Cette action exige que ses réunions aient déjà été supprimées.`, message: 'Confirmez cette action pour continuer.', confirmLabel: 'Supprimer' })) return
   try { await adminRequest(`/organizations/${selected.value.id}`, { method: 'DELETE' }); closeDetail(); message.value = 'Organisation supprimée.'; await load() }
-  catch (e) { error.value = e.message }
+  catch (error) { void showErrorDialog(error, 'Impossible de supprimer l’organisation.') }
 }
 async function saveMember() {
   try {
     await adminRequest(`/organizations/${selected.value.id}/members/${memberForm.value.user_id}`, { method: 'PUT', body: memberForm.value })
     memberModal.value = false; await select(selected.value.id); message.value = 'Membre enregistré.'
-  } catch (e) { error.value = e.message }
+  } catch (error) { void showErrorDialog(error, 'Impossible d’enregistrer le membre.') }
 }
 async function removeMember(member) {
-  if (!confirm(`Retirer ${member.name || member.email} de cette organisation ?`)) return
+  if (!await confirmAction({ title: `Retirer ${member.name || member.email} de cette organisation ?`, message: 'Confirmez cette action pour continuer.', confirmLabel: 'Retirer' })) return
   try { await adminRequest(`/organizations/${selected.value.id}/members/${member.user_id}`, { method: 'DELETE' }); await select(selected.value.id) }
-  catch (e) { error.value = e.message }
+  catch (error) { void showErrorDialog(error, 'Impossible de retirer ce membre.') }
 }
 watch(query, () => { clearTimeout(timer); offset.value = 0; timer = setTimeout(load, 250) })
 onMounted(load)

@@ -82,6 +82,8 @@ export const useMeetingDraftStore = defineStore('meetingDraft', {
     invitationMessage: '',
     restored: false,
     updatedAt: null,
+    hasLocalAudio: false,
+    audioBusy: false,
   }),
 
   getters: {

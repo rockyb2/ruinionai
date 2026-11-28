@@ -1,4 +1,5 @@
 <script setup>
+import { confirmAction, showErrorDialog } from '@/service/dialog'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AdminDetail from '../../components/admin/AdminDetail.vue'
@@ -48,20 +49,25 @@ async function save() {
   try {
     const result = await adminRequest(editing.value ? `/users/${selected.value.id}` : '/users', { method: editing.value ? 'PATCH' : 'POST', body: form.value })
     modal.value = false; message.value = editing.value ? 'Utilisateur modifié.' : 'Utilisateur créé.'; await load(); await select(result.id)
-  } catch (e) { error.value = e.message }
+  } catch (error) { void showErrorDialog(error, 'Impossible d’enregistrer le compte.') }
 }
 async function toggleActive() {
+  if (selected.value.is_active && !await confirmAction({
+    title: 'Désactiver ce compte ?',
+    message: 'Cette personne ne pourra plus se connecter jusqu’à sa réactivation.',
+    confirmLabel: 'Désactiver',
+  })) return
   try { selected.value = await adminRequest(`/users/${selected.value.id}`, { method: 'PATCH', body: { is_active: !selected.value.is_active } }); await load(); message.value = selected.value.is_active ? 'Compte réactivé.' : 'Compte désactivé.' }
-  catch (e) { error.value = e.message }
+  catch (error) { void showErrorDialog(error, 'Impossible de modifier l’accès au compte.') }
 }
 async function resetPassword() {
   try { await adminRequest(`/users/${selected.value.id}/password`, { method: 'POST', body: { password: password.value } }); passwordModal.value = false; password.value = ''; message.value = 'Mot de passe remplacé.' }
-  catch (e) { error.value = e.message }
+  catch (error) { void showErrorDialog(error, 'Impossible de remplacer le mot de passe.') }
 }
 async function remove() {
-  if (!confirm(`Supprimer le compte de ${selected.value.name || selected.value.email} ?`)) return
+  if (!await confirmAction({ title: `Supprimer le compte de ${selected.value.name || selected.value.email} ?`, message: 'Confirmez cette action pour continuer.', confirmLabel: 'Supprimer' })) return
   try { await adminRequest(`/users/${selected.value.id}`, { method: 'DELETE' }); closeDetail(); await load(); message.value = 'Compte supprimé.' }
-  catch (e) { error.value = e.message }
+  catch (error) { void showErrorDialog(error, 'Impossible de supprimer le compte.') }
 }
 watch([query, activeFilter], () => { clearTimeout(timer); offset.value = 0; timer = setTimeout(load, 250) })
 onMounted(load)

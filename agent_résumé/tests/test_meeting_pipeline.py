@@ -1,5 +1,6 @@
 """Real HTTP/ORM lifecycle tests; providers are mocked, Word rendering is real."""
 import asyncio
+from base64 import urlsafe_b64encode
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 import json
@@ -29,6 +30,7 @@ from models import Meeting, Organization, OrganizationMember, User
 from observability import sanitized_observation
 from processing_task import _transcribe_recording, build_safe_trace_output, execute
 from routes.meetings import router
+from routes.notifications import router as notifications_router
 
 CONTENT = {
     "summary_short": "Le calendrier est validé. Awa enverra le planning.",
@@ -60,8 +62,12 @@ class MeetingPipelineTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.directory = Path(self.temp.name)
-        self.environment = patch.dict(os.environ, {"AUDIO_DIR": str(self.directory / "audio"),
-                                                    "REPORTS_DIR": str(self.directory / "reports")})
+        self.environment = patch.dict(os.environ, {
+            "AUDIO_DIR": str(self.directory / "audio"),
+            "REPORTS_DIR": str(self.directory / "reports"),
+            "MEETING_ENCRYPTION_ACTIVE_KEY_ID": "pipeline_test",
+            "MEETING_ENCRYPTION_KEY_PIPELINE_TEST": urlsafe_b64encode(bytes(32)).decode("ascii"),
+        })
         self.environment.start()
         self.engine = create_engine("sqlite:///" + str(self.directory / "test.db"), connect_args={"check_same_thread": False})
         event.listen(self.engine, "connect", lambda connection, _: connection.execute("PRAGMA foreign_keys=ON"))
@@ -80,6 +86,7 @@ class MeetingPipelineTests(unittest.TestCase):
         self.user_id = 1
         app = FastAPI()
         app.include_router(router)
+        app.include_router(notifications_router)
         def get_test_db():
             with self.sessions() as db:
                 yield db
@@ -104,6 +111,11 @@ class MeetingPipelineTests(unittest.TestCase):
         response = self.client.post("/meetings/1/summary")
         self.assertEqual(response.status_code, 202, response.text)
         return response.json()
+
+    def notifications(self):
+        response = self.client.get("/organization/notifications")
+        self.assertEqual(response.status_code, 200, response.text)
+        return response.json()["items"]
 
     def change(self, **values):
         with self.sessions() as db:
@@ -140,6 +152,7 @@ class MeetingPipelineTests(unittest.TestCase):
 
     def test_content_commits_before_real_word_and_completed_request_reuses_result(self):
         self.enqueue()
+        self.assertEqual(self.notifications(), [])
         async def runner(payload, timeout):
             if payload["stage"] == "writing":
                 self.assertEqual(timeout, 150)
@@ -161,6 +174,13 @@ class MeetingPipelineTests(unittest.TestCase):
         self.assertEqual(self.client.get("/meetings/1/report").status_code, 200)
         self.assertEqual(self.client.post("/meetings/1/summary").status_code, 200)
         self.assertIsNone(claim_next(self.sessions))
+        ready, = self.notifications()
+        self.assertEqual(ready["kind"], "meeting_report_ready")
+        self.assertEqual(ready["meeting_id"], 1)
+        self.assertFalse(ready["is_read"])
+        self.user_id = 2
+        self.assertEqual(self.client.get("/organization/notifications",
+                                        headers={"X-Organization-Id": "2"}).json()["items"], [])
 
     def test_word_failure_retains_summaries_and_retry_only_builds_word(self):
         self.enqueue()
@@ -174,6 +194,10 @@ class MeetingPipelineTests(unittest.TestCase):
         result = self.get()
         self.assertEqual(result["processing_status"], "failed")
         self.assertEqual(result["summary_short"], SUMMARIES["summary_short"])
+        failed, = self.notifications()
+        self.assertEqual(failed["kind"], "meeting_processing_failed")
+        self.assertIn("Vos textes sont conservés", failed["message"])
+        self.assertFalse(failed["is_read"])
         self.enqueue()
         async def only_word(payload, timeout):
             self.assertEqual(payload["stage"], "building")
@@ -181,6 +205,10 @@ class MeetingPipelineTests(unittest.TestCase):
         self.work(only_word)
         self.assertEqual(calls, ["writing", "building"])
         self.assertEqual(self.get()["processing_status"], "completed")
+        ready, failed = self.notifications()
+        self.assertEqual(ready["kind"], "meeting_report_ready")
+        self.assertFalse(ready["is_read"])
+        self.assertTrue(failed["is_read"])
 
     def test_two_model_limit_and_fallback(self):
         self.enqueue()
@@ -209,7 +237,10 @@ class MeetingPipelineTests(unittest.TestCase):
         self.change(**SUMMARIES, processing_status="building", processing_token="old",
                     processing_expires_at=datetime.utcnow() - timedelta(seconds=1))
         recover_expired(self.sessions)
+        recover_expired(self.sessions)
         self.assertEqual(self.get()["processing_status"], "failed")
+        failed, = self.notifications()
+        self.assertEqual(failed["kind"], "meeting_processing_failed")
         self.enqueue()
         claim = claim_next(self.sessions)
         with self.assertRaises(StageError):
@@ -322,8 +353,9 @@ class ModelBoundaryTests(unittest.TestCase):
         self.assertEqual(writing["summary_short_characters"], len("Résumé privé"))
 
     def test_long_transcription_timeout_scales_by_ten_minute_chunks(self):
-        self.assertEqual(stage_timeout("transcribing", 60), 1440)
-        self.assertEqual(stage_timeout("transcribing", 2469), 2160)
+        self.assertEqual(stage_timeout("transcribing", 60), 1944)
+        self.assertEqual(stage_timeout("transcribing", 2469), 3240)
+        self.assertEqual(stage_timeout("transcribing", 7201), 5832)
         self.assertEqual(stage_timeout("writing", 2469), 150)
 
     @patch("processing_task._split_audio")

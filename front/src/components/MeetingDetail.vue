@@ -1,9 +1,10 @@
 <script setup>
+import { showErrorDialog } from '@/service/dialog'
 import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
 import { ArrowLeft, CalendarDays, Check, Copy, Download, FileText, Headphones, LoaderCircle, Play, RefreshCw, Search, Users } from '@lucide/vue'
 import { useMeeting } from '@/composables/useMeeting'
 import { downloadMeetingReport, getMeetingAudio } from '@/service/api'
-import { formatMeetingDate, formatTime, isProcessing, processingErrorMessage, statusLabel } from '@/utils/meeting'
+import { formatMeetingDate, formatTime, isMeetingQuotaError, isProcessing, processingErrorMessage, statusLabel } from '@/utils/meeting'
 import MeetingRichText from '@/components/MeetingRichText.vue'
 
 const props = defineProps({ meetingId: { type: Number, required: true } })
@@ -19,7 +20,6 @@ const playing = ref(false)
 const speed = ref(1)
 const follow = ref(false)
 const transcriptPanel = ref(null)
-const actionError = ref('')
 const downloading = ref(false)
 const copied = ref(false)
 const visibleLimit = ref(150)
@@ -72,12 +72,11 @@ async function seek(seconds) {
 
 async function downloadWord() {
   downloading.value = true
-  actionError.value = ''
   try {
     await downloadMeetingReport(props.meetingId)
     window.dispatchEvent(new CustomEvent('ruinion-onboarding-complete', { detail: { step: 'download_report' } }))
   }
-  catch (failure) { actionError.value = failure.message }
+  catch (failure) { if (!disposed) void showErrorDialog(failure, 'Impossible de télécharger le document Word.') }
   finally { downloading.value = false }
 }
 
@@ -89,7 +88,9 @@ async function copyText() {
     copied.value = true
     clearTimeout(copiedTimer)
     copiedTimer = setTimeout(() => { copied.value = false }, 2000)
-  } catch { actionError.value = 'La copie est indisponible dans ce navigateur.' }
+  } catch {
+    if (!disposed) void showErrorDialog(new Error('Sélectionnez le texte et copiez-le manuellement.'))
+  }
 }
 
 watch(search, () => { visibleLimit.value = TRANSCRIPT_BATCH_SIZE })
@@ -141,11 +142,13 @@ onUnmounted(() => {
       </div>
       <div v-else-if="meeting.processing_status === 'failed' || (!meeting.report_path && (meeting.has_source_audio || meeting.transcription))" class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
         <p class="min-w-0 flex-1">{{ meeting.processing_status === 'failed' ? processingErrorMessage(meeting) : 'Cette réunion est prête à être traitée.' }}</p>
+        <RouterLink v-if="isMeetingQuotaError(meeting)" :to="{ name: 'abonnement' }" class="rounded-lg bg-white px-4 py-2 font-bold shadow-sm">
+          Abonnement et usage
+        </RouterLink>
         <button :disabled="retrying" @click="retry" class="inline-flex items-center gap-2 rounded-lg bg-white px-4 py-2 font-bold shadow-sm disabled:opacity-50">
           <RefreshCw class="h-4 w-4" :class="{ 'animate-spin': retrying }" /> {{ meeting.summary_short && meeting.summary_long ? 'Recréer le Word' : 'Relancer le traitement' }}
         </button>
       </div>
-      <p v-if="actionError" role="alert" class="text-sm text-red-600">{{ actionError }}</p>
 
       <div class="grid min-w-0 items-start gap-5 xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
         <article data-tour="meeting-results" class="min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm" data-testid="transcript-panel">

@@ -212,6 +212,8 @@ NotificationKind = Literal[
     "invitation_expired",
     "invitation_accepted",
     "meeting_invitation",
+    "meeting_report_ready",
+    "meeting_processing_failed",
 ]
 
 

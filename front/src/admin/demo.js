@@ -1,4 +1,5 @@
 import { reactive, ref } from "vue";
+import { showFeedbackDialog } from '../service/dialog'
 
 // Données de présentation uniquement. Aucun service de l'application n'est appelé.
 // Les modifications restent en mémoire et sont réinitialisées au rechargement.
@@ -494,14 +495,11 @@ export const alerts = [
     severity: "Mineur",
   },
 ];
-export const toast = ref("");
-let toastTimer;
-export function notify(message) {
-  toast.value = message;
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => {
-    toast.value = "";
-  }, 4500);
+export function notify(message, type = 'success') {
+  const resolvedType = type === 'error' || /impossible|erreur|indisponible|choisissez|doit être|moins de/i.test(message)
+    ? 'error'
+    : type
+  return showFeedbackDialog(message, { type: resolvedType })
 }
 export function exportFile(name, content, type = "text/plain;charset=utf-8") {
   const url = URL.createObjectURL(new Blob([content], { type }));

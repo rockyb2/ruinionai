@@ -1,7 +1,8 @@
 <script setup>
+import { confirmAction, showErrorDialog, showFeedbackDialog } from '@/service/dialog'
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router'
-import { Bell, Building2, CalendarDays, Check, CreditCard, FileText, LoaderCircle, LockKeyhole, Pencil, Save, ShieldCheck, UserRound, Users, X } from '@lucide/vue'
+import { Bell, Building2, CalendarDays, CreditCard, FileText, LoaderCircle, LockKeyhole, Pencil, Save, ShieldCheck, UserRound, Users, X } from '@lucide/vue'
 import Abonnement from '@/views/Abonnement.vue'
 import { getCurrentUser, getOrganizationSettings, updateOrganizationSettings } from '@/service/api'
 import { roleLabel } from '@/utils/organization'
@@ -14,7 +15,6 @@ const isLoading = ref(true)
 const isSaving = ref(false)
 const isEditing = ref(false)
 const errorMessage = ref('')
-const successMessage = ref('')
 const sections = [
   { id: 'organisation', label: 'Organisation', icon: Building2 },
   { id: 'abonnement', label: 'Abonnement et usage', icon: CreditCard },
@@ -39,9 +39,17 @@ function normalizedSettings(value = settings.value) {
 }
 const hasChanges = computed(() => JSON.stringify(normalizedForm()) !== JSON.stringify(normalizedSettings()))
 function fillForm(value) { Object.assign(form, normalizedSettings(value)) }
-function startEditing() { if (isOwner.value) { errorMessage.value = ''; successMessage.value = ''; isEditing.value = true } }
+function startEditing() { if (isOwner.value) { errorMessage.value = ''; isEditing.value = true } }
 function cancelEditing() { fillForm(settings.value); errorMessage.value = ''; isEditing.value = false }
-function canLeaveEditor() { return !isEditing.value || !hasChanges.value || window.confirm('Vos modifications ne sont pas enregistrées. Voulez-vous quitter sans les conserver ?') }
+function canLeaveEditor() {
+  if (!isEditing.value || !hasChanges.value) return true
+  if (isSaving.value) return false
+  return confirmAction({
+    title: 'Quitter sans enregistrer ?',
+    message: 'Les modifications de cette page seront perdues.',
+    confirmLabel: 'Quitter',
+  })
+}
 function handleBeforeUnload(event) { if (isEditing.value && hasChanges.value) { event.preventDefault(); event.returnValue = '' } }
 
 async function loadSettings() {
@@ -62,22 +70,21 @@ async function saveSettings() {
   if (!form.name.trim()) { errorMessage.value = "Le nom de l’organisation est obligatoire."; return }
   isSaving.value = true
   errorMessage.value = ''
-  successMessage.value = ''
   try {
     const payload = normalizedForm()
     settings.value = await updateOrganizationSettings({ ...payload, description: payload.description || null })
     fillForm(settings.value)
     isEditing.value = false
-    successMessage.value = 'Les modifications ont bien été enregistrées.'
     session.value = { ...session.value, organization: { ...session.value.organization, name: settings.value.name } }
     window.dispatchEvent(new CustomEvent('organization-updated', { detail: { name: settings.value.name } }))
     window.dispatchEvent(new CustomEvent('ruinion-onboarding-complete', { detail: { step: 'organization_profile' } }))
+    await showFeedbackDialog('Les modifications ont bien été enregistrées.', { title: 'Modifications enregistrées' })
   } catch (error) {
-    errorMessage.value = error.status ? (error.message || 'Impossible d’enregistrer les paramètres.') : 'Connexion impossible. Réessayez dans un instant.'
+    void showErrorDialog(error, 'Impossible d’enregistrer les paramètres.')
   } finally { isSaving.value = false }
 }
 
-onBeforeRouteUpdate((to) => { if (to.query.section !== route.query.section && !canLeaveEditor()) return false })
+onBeforeRouteUpdate((to) => to.query.section === route.query.section || canLeaveEditor())
 onBeforeRouteLeave(() => canLeaveEditor())
 onMounted(() => { loadSettings(); window.addEventListener('beforeunload', handleBeforeUnload) })
 onBeforeUnmount(() => window.removeEventListener('beforeunload', handleBeforeUnload))
@@ -128,7 +135,7 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', handleBeforeUnl
           </aside>
           <div v-if="isEditing" class="save-bar"><div><strong>{{ hasChanges ? 'Modifications non enregistrées' : 'Aucune modification' }}</strong><span>{{ hasChanges ? 'Enregistrez pour appliquer ces changements à votre organisation.' : 'Vos paramètres sont à jour.' }}</span></div><div class="save-actions"><button class="cancel-button" type="button" :disabled="isSaving" @click="cancelEditing"><X />Annuler</button><button data-tour="organization-save" class="primary-button" type="submit" :disabled="!hasChanges || isSaving"><LoaderCircle v-if="isSaving" class="animate-spin" /><Save v-else />{{ isSaving ? 'Enregistrement…' : 'Enregistrer' }}</button></div></div>
         </form>
-        <p v-if="errorMessage" class="feedback error-feedback" role="alert">{{ errorMessage }}</p><p v-if="successMessage" class="feedback success-feedback" role="status"><Check />{{ successMessage }}</p>
+        <p v-if="errorMessage" class="feedback error-feedback" role="alert">{{ errorMessage }}</p>
       </section>
       <section v-else-if="activeSection === 'abonnement'" class="settings-content"><Abonnement embedded /></section>
       <section v-else class="settings-content legal-settings">

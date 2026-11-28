@@ -75,7 +75,7 @@ def list_notifications(
 
     total = query.count()
     items = (
-        query.order_by(OrganizationNotification.created_at.desc())
+        query.order_by(OrganizationNotification.created_at.desc(), OrganizationNotification.id.desc())
         .offset(offset)
         .limit(limit)
         .all()

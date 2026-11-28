@@ -3,7 +3,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import SideBar from '../components/admin/SideBar.vue'
 import AdminIcon from '../components/admin/AdminIcon.vue'
-import { navigation, toast } from '../admin/demo'
+import { navigation } from '../admin/demo'
 import { adminRequest } from '../service/admin'
 import { logoutUser } from '../service/api'
 import '../admin/admin.css'
@@ -44,6 +44,5 @@ onMounted(verifyAccess)
       <RouterView v-else />
       <footer class="a-page-footer"><span>Ruinion AI · Espace administrateur sécurisé</span><span>{{ isDemo ? 'Données fictives sur cette page' : 'Données de la plateforme' }}</span></footer>
     </main>
-    <Transition name="a-toast"><div v-if="toast" class="a-toast-message" role="status"><AdminIcon name="success" /><span>{{ toast }}</span><button aria-label="Fermer le message" @click="toast = ''"><AdminIcon name="x" :size="16" /></button></div></Transition>
   </div>
 </template>

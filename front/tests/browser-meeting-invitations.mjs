@@ -116,6 +116,15 @@ try {
   ` })
   await command('Page.navigate', { url: `${origin}/reunion` })
   await until(() => visibleText('Awa Koné'), 'member directory')
+  await evaluate(`(() => {
+    const title = document.querySelector('input[placeholder="Réunion commerciale"]');
+    title.value = 'Réunion commerciale';
+    title.dispatchEvent(new Event('input', { bubbles: true }));
+  })()`)
+  await click('Nouvelle réunion')
+  await until(() => visibleText('Commencer une nouvelle réunion ?'), 'draft confirmation')
+  await click('Annuler')
+  await until(() => evaluate("!document.querySelector('.swal2-popup')"), 'draft preserved')
   assert.equal(await evaluate('document.querySelector("input[placeholder=Nom]")'), null)
   assert.equal(await evaluate('!!document.querySelector("button[aria-label=Notifications]")'), true)
   await evaluate(`(() => { const input = document.querySelector('input[aria-label="Rechercher un membre à inviter"]'); input.value = 'introuvable'; input.dispatchEvent(new Event('input', {bubbles:true})) })()`)
@@ -129,6 +138,8 @@ try {
   await writeFile(resolve(cache, 'invitees.png'), Buffer.from(screenshot.data, 'base64'))
   await click('Inviter à la réunion')
   await until(() => visibleText('Membre indisponible, réessayez.'), 'invitation error')
+  await click('J’ai compris')
+  await until(() => evaluate("!document.querySelector('.swal2-popup')"), 'invitation error dismissed')
   await click('Inviter à la réunion')
   await until(() => visibleText('Invitation envoyée à 1 membre'), 'invitation without audio')
   const creationCalls = await evaluate('window.__apiCalls.filter(c => c.path === "/api/meetings/" && c.method === "POST")')
@@ -141,7 +152,9 @@ try {
   await click('Terminer')
   await until(() => evaluate('[...document.querySelectorAll("button")].some(b => b.textContent.trim() === "Générer les résumés" && !b.disabled)'), 'ready audio')
   await click('Générer les résumés')
-  await until(() => visibleText('Génération temporairement indisponible.'), 'summary error')
+  await until(() => visibleText('Impossible de lancer le traitement de la réunion.'), 'summary error')
+  await click('J’ai compris')
+  await until(() => evaluate("!document.querySelector('.swal2-popup')"), 'summary error dismissed')
   await click('Générer les résumés')
   await until(() => visibleText('Transcription simulée'), 'summary retry opens history')
   await until(() => evaluate('!!document.querySelector("[data-testid=transcript-panel]")'), 'detail view mounted')

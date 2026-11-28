@@ -15,6 +15,7 @@ from billing.service import consume_meeting_credits, release_meeting_credits, re
 from database import SessionLocal
 from meeting_content import configured_models
 from models import Meeting
+from notification_service import record_meeting_result
 
 from meeting_crypto import (
     decrypt_meeting_value,
@@ -28,7 +29,9 @@ TIMEOUTS = {"preparing": 330, "transcribing": 90, "writing": 150, "building": 60
 TRANSCRIPTION_CHUNK_SECONDS = 10 * 60
 ELEVENLABS_ATTEMPT_TIMEOUT_SECONDS = 600
 TRANSCRIPTION_ATTEMPTS_PER_PROVIDER = 2
-TRANSCRIPTION_TIMEOUT_BUFFER_SECONDS = 60
+TRANSCRIPTION_CHUNK_PREPARATION_TIMEOUT_SECONDS = 90
+TRANSCRIPTION_TIMEOUT_BUFFER_SECONDS = 180
+TRANSCRIPTION_TIMEOUT_SAFETY_FACTOR = 1.2
 USER_STAGE_ERRORS = {
     "preparing": "Nous n’avons pas pu préparer l’enregistrement. Réessayez.",
     "transcribing": "La transcription n’a pas pu être terminée. Réessayez dans quelques instants.",
@@ -58,8 +61,17 @@ async def run_stage(payload, timeout):
             await process.wait()
             if isinstance(error, asyncio.CancelledError):
                 raise
+            logger.error(
+                "Meeting stage timed out (stage=%s, meeting_id=%s, timeout_seconds=%s)",
+                payload.get("stage"), payload.get("meeting_id"), timeout,
+            )
             raise StageError(f"Délai de {timeout} secondes dépassé pour cette étape.") from error
         if process.returncode or not response.is_file():
+            logger.error(
+                "Meeting stage subprocess failed (stage=%s, meeting_id=%s, returncode=%s, response_available=%s)",
+                payload.get("stage"), payload.get("meeting_id"), process.returncode,
+                response.is_file(),
+            )
             raise StageError("Le traitement a été interrompu. Vous pouvez le relancer.")
         data = json.loads(response.read_text(encoding="utf-8"))
         if "error" in data:
@@ -78,11 +90,15 @@ def next_stage(meeting):
 def stage_timeout(stage, audio_duration=None):
     if stage == "transcribing" and audio_duration:
         chunks = max(1, math.ceil(float(audio_duration) / TRANSCRIPTION_CHUNK_SECONDS))
-        # The primary provider receives the complete recording. If its two
-        # attempts fail, Voxtral may then process every ten-minute chunk twice.
-        return (
+        # Include full-file provider attempts, Voxtral retries, chunk encoding,
+        # retry delays, and headroom for network and worker scheduling overhead.
+        provider_seconds = (
             ELEVENLABS_ATTEMPT_TIMEOUT_SECONDS * TRANSCRIPTION_ATTEMPTS_PER_PROVIDER
             + TIMEOUTS[stage] * chunks * TRANSCRIPTION_ATTEMPTS_PER_PROVIDER
+            + TRANSCRIPTION_CHUNK_PREPARATION_TIMEOUT_SECONDS * chunks
+        )
+        return (
+            math.ceil(provider_seconds * TRANSCRIPTION_TIMEOUT_SAFETY_FACTOR)
             + TRANSCRIPTION_TIMEOUT_BUFFER_SECONDS
         )
     return TIMEOUTS[stage]
@@ -108,6 +124,7 @@ def recover_expired(session_factory=SessionLocal):
             meeting.processing_error = "Le traitement a été interrompu sur le serveur. Relancez-le : les étapes sauvegardées seront conservées."
             if stage != "building":
                 release_meeting_credits(db, meeting.id)
+            record_meeting_result(db, meeting)
         db.commit()
 
 
@@ -161,6 +178,8 @@ def save_owned(meeting_id, token, values, session_factory=SessionLocal):
             raise StageError("Ce traitement n’est plus actif.")
         if values.get("processing_status") == "completed":
             consume_meeting_credits(db, meeting_id)
+        if values.get("processing_status") in ("completed", "failed"):
+            record_meeting_result(db, db.get(Meeting, meeting_id))
         db.commit()
 
 
@@ -289,7 +308,10 @@ async def process_claim(meeting_id, token, session_factory=SessionLocal, runner=
         raise
     except Exception as error:
         technical_message = str(error)
-        quota_message = technical_message.startswith("Votre organisation ne dispose pas d’assez de temps")
+        quota_message = technical_message.startswith((
+            "Votre organisation ne dispose pas d’assez de temps",
+            "L’abonnement de votre organisation a expiré",
+        ))
         message = (technical_message if isinstance(error, StageError) and (technical_message in USER_STAGE_ERRORS.values() or quota_message)
                    else USER_STAGE_ERRORS.get(locals().get("stage"),
                                               "Le traitement n’a pas pu être terminé. Réessayez dans quelques instants."))

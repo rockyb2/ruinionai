@@ -1,4 +1,5 @@
 import { onMounted, onUnmounted, ref } from 'vue'
+import { showErrorDialog } from '@/service/dialog'
 import { useRouter } from 'vue-router'
 import { generateSummary, getMeeting } from '@/service/api'
 import { isProcessing } from '@/utils/meeting'
@@ -50,7 +51,7 @@ export function useMeeting(meetingId) {
       window.dispatchEvent(new CustomEvent('meeting-created'))
     } catch (failure) {
       if (disposed) return
-      error.value = failure.message || 'Impossible de relancer le traitement.'
+      void showErrorDialog(failure, 'Impossible de relancer le traitement.')
       if (failure.status === 401) router.push('/connexion')
     } finally {
       retrying.value = false

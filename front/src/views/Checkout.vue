@@ -1,4 +1,5 @@
 <script setup>
+import { showErrorDialog } from '@/service/dialog'
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ArrowLeft, Check, CreditCard, LoaderCircle, LockKeyhole, ShieldCheck } from '@lucide/vue'
@@ -15,7 +16,6 @@ const error = ref('')
 const plans = ref([])
 const provider = ref(null)
 const paying = ref(false)
-const paymentError = ref('')
 const paymentMethod = ref('wave')
 const paymentMethods = [
   { value: 'wave', label: 'Wave' },
@@ -30,18 +30,17 @@ const plan = computed(() => plans.value.find((item) => item.code === planCode.va
 
 async function startPayment() {
   if (!provider.value?.configured) {
-    paymentError.value = 'Jèko n\u2019est pas encore disponible.'
+    void showErrorDialog(new Error('Jèko est indisponible. Réessayez dans quelques instants.'))
     return
   }
 
   if (!plan.value || plan.value.code !== 'ESSENTIAL') {
-    paymentError.value = "Cette offre ne peut pas être payée."
+    void showErrorDialog(new Error('Revenez aux offres et sélectionnez une offre payante.'))
     return
   }
 
   try {
     paying.value = true
-    paymentError.value = ''
 
     const session = await initializeBillingPayment(plan.value.code, paymentMethod.value)
 
@@ -56,8 +55,7 @@ async function startPayment() {
 
     window.location.assign(authorizationUrl.toString())
   } catch (reason) {
-    paymentError.value =
-      reason.message || "Impossible d'ouvrir le paiement Jèko."
+    void showErrorDialog(reason, 'Impossible d’ouvrir le paiement Jèko.')
     paying.value = false
   }
 }
@@ -142,9 +140,6 @@ onMounted(async () => {
           {{ paying ? 'Ouverture de Jèko…' : `Payer ${money(plan.price_xof)}` }}
         </button>
 
-        <p v-if="paymentError" class="payment-error" role="alert">
-          {{ paymentError }}
-        </p>
 
         <div class="notice" :class="{ ready: provider?.configured }">
           <ShieldCheck />

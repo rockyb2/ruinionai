@@ -4,6 +4,7 @@ from sqlalchemy import and_, or_
 from sqlalchemy.orm import Session
 
 from models import (
+    Meeting,
     Organization,
     OrganizationInvitation,
     OrganizationMember,
@@ -12,6 +13,53 @@ from models import (
 
 
 EXPIRING_SOON = timedelta(days=2)
+MEETING_NOTIFICATION_KINDS = ("meeting_invitation", "meeting_report_ready", "meeting_processing_failed")
+
+
+def record_meeting_result(db: Session, meeting: Meeting) -> None:
+    """Called while the worker owns the meeting row, before committing its result."""
+    if meeting.created_by_user_id is None:
+        return
+
+    ready = meeting.processing_status == "completed" and bool(meeting.report_path)
+    if not ready and meeting.processing_status != "failed":
+        return
+
+    title = (meeting.title or "Réunion sans titre")[:250]
+    if ready:
+        kind = "meeting_report_ready"
+        label = "Votre compte rendu Word est prêt"
+        message = f"Le document de la réunion « {title} » est disponible."
+    else:
+        kind = "meeting_processing_failed"
+        label = "Le traitement de votre réunion a échoué"
+        reason = meeting.processing_error or "Ouvrez la réunion pour reprendre le traitement."
+        message = f"« {title} » — {reason}"
+
+    now = datetime.utcnow()
+    notifications = db.query(OrganizationNotification).filter_by(
+        organization_id=meeting.organization_id,
+        user_id=meeting.created_by_user_id,
+        meeting_id=meeting.id,
+    )
+    if ready:
+        notifications.filter_by(kind="meeting_processing_failed", read_at=None).update(
+            {OrganizationNotification.read_at: now}, synchronize_session=False,
+        )
+
+    notification = notifications.filter_by(kind=kind).one_or_none()
+    if notification is None:
+        notification = OrganizationNotification(
+            organization_id=meeting.organization_id,
+            user_id=meeting.created_by_user_id,
+            meeting_id=meeting.id,
+            kind=kind,
+        )
+        db.add(notification)
+    notification.title = label
+    notification.message = message[:500]
+    notification.created_at = now
+    notification.read_at = None
 
 
 def _notification_text(kind: str, invitation: OrganizationInvitation) -> tuple[str, str]:
@@ -218,7 +266,7 @@ def visible_notifications_query(
             OrganizationNotification.user_id == user_id,
             or_(
                 and_(
-                    OrganizationNotification.kind == "meeting_invitation",
+                    OrganizationNotification.kind.in_(MEETING_NOTIFICATION_KINDS),
                     OrganizationNotification.meeting_id.is_not(None),
                 ),
                 and_(

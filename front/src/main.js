@@ -2,6 +2,7 @@ import { createApp } from 'vue'
 import { createPinia } from 'pinia'
 
 import './style.css'
+import 'sweetalert2/dist/sweetalert2.min.css'
 import 'driver.js/dist/driver.css'
 import './onboarding/onboarding.css'
 import App from './App.vue'

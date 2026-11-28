@@ -5,6 +5,7 @@ import AudioPreview from './AudioPreview.vue'
 import { useAudioRecorder } from '../composables/useAudioRecorder'
 import { audioDraftKey } from '../service/audioDraft'
 import { getAuthToken } from '../service/api'
+import { confirmAction, showErrorDialog } from '../service/dialog'
 import { formatAudioTime } from '../utils/audio'
 
 const props = defineProps({ disabled: Boolean })
@@ -30,15 +31,33 @@ watch([segments, state, busy], () => {
 async function toggleRecording() {
   if (props.disabled || busy.value) return
   preview.value?.stop()
-  confirmingDelete.value = false
   if (state.value === 'recording') await pause()
-  else { reopen(); await start() }
+  else {
+    reopen()
+    await start()
+    if (error.value) {
+      const message = error.value
+      error.value = ''
+      void showErrorDialog(new Error(message), '', { title: 'Enregistrement impossible' })
+    }
+  }
 }
 
 async function removeRecording() {
-  preview.value?.stop()
-  await discard()
-  confirmingDelete.value = false
+  if (confirmingDelete.value || props.disabled || busy.value) return
+  confirmingDelete.value = true
+  try {
+    const confirmed = await confirmAction({
+      title: 'Supprimer cet enregistrement ?',
+      message: 'Les parties enregistrées seront effacées de cet appareil.',
+      confirmLabel: 'Supprimer',
+    })
+    if (!confirmed) return
+    preview.value?.stop()
+    await discard()
+  } finally {
+    confirmingDelete.value = false
+  }
 }
 
 defineExpose({ clearDraft, stopPlayback: () => preview.value?.stop() })
@@ -85,17 +104,10 @@ defineExpose({ clearDraft, stopPlayback: () => preview.value?.stop() })
         type="button"
         :disabled="disabled || busy"
         class="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-bold text-red-600 disabled:opacity-50"
-        @click="confirmingDelete = true"
+        @click="removeRecording"
       >
         <Trash2 class="h-4 w-4" /> Supprimer
       </button>
-    </div>
-    <div v-if="confirmingDelete" class="mt-2 rounded-lg bg-red-50 p-3 text-sm">
-      <p>Supprimer cet enregistrement et son brouillon ?</p>
-      <div class="mt-2 flex justify-center gap-4">
-        <button type="button" class="font-bold text-red-600" :disabled="disabled" @click="removeRecording">Supprimer</button>
-        <button type="button" class="font-bold text-slate-600" @click="confirmingDelete = false">Conserver</button>
-      </div>
     </div>
     <p v-if="state === 'ready'" class="mt-3 text-xs font-semibold text-blue-600">Lancez la génération lorsque vous avez vérifié votre audio.</p>
     <p v-if="draftMessage" role="status" class="mt-3 text-xs text-slate-500">{{ draftMessage }}</p>

@@ -1,4 +1,5 @@
 <script setup>
+import { confirmAction, showErrorDialog } from '@/service/dialog'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AdminDetail from '../../components/admin/AdminDetail.vue'
@@ -55,20 +56,20 @@ async function save() {
     const body = { ...form.value }; if (body.date) body.date = new Date(body.date).toISOString()
     const result = await adminRequest(editing.value ? `/meetings/${selected.value.id}` : '/meetings', { method: editing.value ? 'PATCH' : 'POST', body })
     modal.value = false; message.value = editing.value ? 'Réunion modifiée.' : 'Réunion créée.'; await load(); await select(result.id)
-  } catch (e) { error.value = e.message }
+  } catch (error) { void showErrorDialog(error, 'Impossible d’enregistrer la réunion.') }
 }
 async function retry() {
   try { selected.value = await adminRequest(`/meetings/${selected.value.id}/summary`, { method: 'POST' }); message.value = 'Traitement placé en attente.'; await load() }
-  catch (e) { error.value = e.message }
+  catch (error) { void showErrorDialog(error, 'Impossible de relancer le traitement.') }
 }
 async function downloadReport() {
   try { const blob = await adminFile(selected.value.id, 'report'); const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = `compte-rendu-${selected.value.id}.docx`; a.click(); URL.revokeObjectURL(url) }
-  catch (e) { error.value = e.message }
+  catch (error) { void showErrorDialog(error, 'Impossible de télécharger le rapport.') }
 }
 async function remove() {
-  if (!confirm(`Supprimer définitivement la réunion « ${selected.value.title} » et ses fichiers ?`)) return
+  if (!await confirmAction({ title: `Supprimer définitivement la réunion « ${selected.value.title} » et ses fichiers ?`, message: 'Confirmez cette action pour continuer.', confirmLabel: 'Supprimer' })) return
   try { await adminRequest(`/meetings/${selected.value.id}`, { method: 'DELETE' }); closeDetail(); await load(); message.value = 'Réunion et fichiers associés supprimés.' }
-  catch (e) { error.value = e.message }
+  catch (error) { void showErrorDialog(error, 'Impossible de supprimer la réunion.') }
 }
 watch([query, status], () => { clearTimeout(timer); offset.value = 0; timer = setTimeout(load, 250) })
 onMounted(load); onBeforeUnmount(clearAudio)

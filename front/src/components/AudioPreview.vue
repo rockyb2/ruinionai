@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { Download, Pause, Play } from '@lucide/vue'
 import { audioExtension, formatAudioTime, locateAudioPosition } from '../utils/audio'
+import { showErrorDialog } from '../service/dialog'
 
 const props = defineProps({ segments: { type: Array, required: true }, disabled: Boolean, downloadable: Boolean })
 const player = ref(null)
@@ -59,7 +60,7 @@ async function play() {
   } catch (error) {
     if (version !== generation || error.name === 'AbortError') return
     playing.value = false
-    message.value = 'Lecture impossible. Réessayez ou utilisez un autre format audio.'
+    void showErrorDialog(new Error('Réessayez ou utilisez un fichier MP3 ou WAV.'), '', { title: 'Lecture audio impossible' })
   }
 }
 

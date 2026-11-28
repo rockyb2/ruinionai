@@ -1,4 +1,5 @@
 <script setup>
+import { showErrorDialog } from '@/service/dialog'
 import {
   computed,
   onBeforeUnmount,
@@ -59,6 +60,11 @@ onMounted(() => {
   meetingDraft.restore()
 })
 
+watch([selectedFile, hasRecording, recordingActive, isSubmitting, isInviting], () => {
+  meetingDraft.hasLocalAudio = Boolean(selectedFile.value || hasRecording.value)
+  meetingDraft.audioBusy = recordingActive.value || isSubmitting.value || isInviting.value
+}, { flush: 'sync' })
+
 watch(
   [
     meetingTitle,
@@ -85,6 +91,8 @@ watch([selectedFile, recordingReady], ([file, ready]) => {
 })
 
 onBeforeUnmount(() => {
+  meetingDraft.hasLocalAudio = false
+  meetingDraft.audioBusy = false
   if (meetingDraft.restored) {
     meetingDraft.persist()
   }
@@ -133,7 +141,7 @@ async function inviteMembers() {
     await ensureMeeting()
   } catch (error) {
     if (error.status === 401) router.push('/connexion')
-    errorMessage.value = error.message || 'Impossible d’envoyer les invitations.'
+    void showErrorDialog(error, 'Impossible d’envoyer les invitations.')
   } finally {
     isInviting.value = false
   }
@@ -147,11 +155,11 @@ function openFilePicker() {
 function setAudioFile(file) {
   if (importDisabled.value) return
   if (!file.size || file.size > MAX_AUDIO_BYTES) {
-    errorMessage.value = 'Choisissez un fichier audio non vide de 500 Mo maximum.'
+    void showErrorDialog(new Error('Choisissez un fichier audio non vide de 500 Mo maximum.'), '', { title: 'Fichier audio invalide' })
     return
   }
   if (!file.type.startsWith('audio/') && !/\.(mp3|wav|m4a|mp4|webm|ogg|flac|aac)$/i.test(file.name)) {
-    errorMessage.value = 'Choisissez un fichier audio compatible.'
+    void showErrorDialog(new Error('Choisissez un fichier audio compatible, par exemple MP3, WAV ou M4A.'), '', { title: 'Format audio incompatible' })
     return
   }
   selectedFile.value = file
@@ -213,18 +221,15 @@ async function processMeeting() {
     await generateSummary(meeting.id)
     completeOnboarding('generate_report')
     if (!selectedFile.value) await audioRecorder.value?.clearDraft()
+    meetingDraft.clear()
 
     statusMessage.value = 'Traitement lancé. Vous pouvez suivre son avancement dans l’historique.'
     window.dispatchEvent(new CustomEvent('meeting-created'))
     await router.push({ name: 'historique', query: { meeting: meeting.id } })
   } catch (error) {
-    if (error.status === 401) {
-      router.push('/connexion')
-      return
-    }
-
-    errorMessage.value = error.message || 'Une erreur est survenue pendant le traitement.'
+    if (error.status === 401) router.push('/connexion')
     statusMessage.value = ''
+    void showErrorDialog(error, 'Impossible de lancer le traitement de la réunion.')
   } finally {
     isSubmitting.value = false
   }

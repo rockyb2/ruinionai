@@ -1,4 +1,5 @@
 <script setup>
+import { showErrorDialog } from '@/service/dialog'
 import { onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { CheckCircle2, LoaderCircle, Mail, RefreshCw, TriangleAlert } from '@lucide/vue'
@@ -61,7 +62,7 @@ async function resend() {
     const result = await resendVerificationEmail(email.value.trim())
     resendMessage.value = result.message
   } catch (error) {
-    resendMessage.value = error.message || "Impossible de renvoyer l'e-mail."
+    void showErrorDialog(error, 'Impossible de renvoyer l’e-mail.')
   } finally {
     isResending.value = false
   }

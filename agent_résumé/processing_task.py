@@ -134,7 +134,7 @@ def safe_error(error, stage):
     name = type(error).__name__.lower()
     status = getattr(error, "status_code", None)
     if type(error).__name__ == "AllTranscriptionProvidersFailed":
-        return "La transcription est temporairement indisponible. RÃ©essayez dans quelques instants."
+        return "La transcription est temporairement indisponible. Réessayez dans quelques instants."
     if "validation" in name or "json" in name:
         return "Le modèle a retourné un contenu incomplet ou un format invalide."
     if status == 429 or "ratelimit" in name:
